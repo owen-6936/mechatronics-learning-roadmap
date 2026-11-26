@@ -22,6 +22,8 @@ All `/api/*` endpoints except `/api/health` and `/api/auth/login` require a vali
 | :--- | :--- | :--- |
 | `GET` | `/api/profile` | Recomputes and returns `solo_profile` with live `masterySnapshot`. |
 | `PATCH` | `/api/profile` | Updates `displayName`, `targetDreamProjects`, or `settings` (`preferredFramework`, `hardwareAccessMode`, `dailyGoalMinutes`, `studyWindow`, `hintAggressiveness`). |
+| `GET` | `/api/profile/export` | Exports portable v1 JSON backup (`profile`, all `userProgress`, `engineeringLogs`, and recent `reviewLogs`). |
+| `POST` | `/api/profile/import` | Validates `BenchBackupSchema` (`schemaVersion: 1`) and restores profile, progress nodes, and engineering logs idempotently. |
 | `GET` | `/api/inventory/catalog` | Returns all 22 curriculum `STARTER_PARTS_CATALOG` SKUs. |
 | `PUT` | `/api/profile/inventory` | Replaces `profile.inventory` and returns per-node `readinessSummary` (`bench_ready` vs `virtual_sandbox`). |
 | `POST` | `/api/sprints/start` | Body `{ domain, durationDays? }`. Activates a 7-day Focused Sprint with Decay Shield. |

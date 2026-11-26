@@ -67,6 +67,12 @@ jobs:
       - name: Run unit and integration tests
         run: pnpm test
 
+      - name: Install Playwright Chromium
+        run: pnpm --filter @mechatronics/web exec playwright install --with-deps chromium
+
+      - name: Run Playwright E2E responsive suite
+        run: pnpm test:e2e
+
       - name: Verify idempotent database seed
         run: pnpm db:seed && pnpm db:seed
         env:

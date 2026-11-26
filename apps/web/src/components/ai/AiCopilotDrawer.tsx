@@ -93,6 +93,14 @@ export function getStarterPrompts(context: CopilotContext): string[] {
     ];
   }
 
+  if (context.section === "settings") {
+    return [
+      "ESP-IDF vs PlatformIO-Arduino?",
+      "How does Hint Aggressiveness work?",
+      "How do JSON bench backups work?",
+    ];
+  }
+
   return [
     "Build my 30-minute study plan today",
     "How do I close my lagging pillar?",

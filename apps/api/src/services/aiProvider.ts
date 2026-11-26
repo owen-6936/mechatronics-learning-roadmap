@@ -409,6 +409,20 @@ export class DeterministicFallbackProvider implements AIProvider {
       };
     }
 
+    if (context.section === "settings") {
+      return {
+        contextSummary,
+        reply: `Bench Settings Context (Mode: ${runtime.hardwareAccessMode} · Class: ${runtime.currentClass}):\n• **ESP-IDF vs PlatformIO-Arduino**: Use **ESP-IDF** for FreeRTOS queues, DMA, PSRAM camera/audio timing, and production control loops (Projects B & C); **PlatformIO-Arduino** is handy for fast Phase 0–1 sensor sanity checks.\n• **JSON Backups**: Export snapshots your profile, all 30 node progress/notes, and Build Logs so you can restore across devices cleanly.`,
+        suggestedPrompts: [
+          "ESP-IDF vs PlatformIO-Arduino?",
+          "How does Hint Aggressiveness work?",
+          "Build my 30-minute study plan",
+        ],
+        suggestedRoute: "/",
+        provider: "deterministic",
+      };
+    }
+
     // Dashboard / general bench coaching
     const planParts: string[] = [];
     if (runtime.overdueReviewsCount > 0) {

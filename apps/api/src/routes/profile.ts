@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Db } from "mongodb";
 import { z } from "zod";
 import {
+  BenchBackupSchema,
   CURRICULUM_NODES,
   DomainKeySchema,
   DreamProjectIdSchema,
@@ -188,6 +189,91 @@ export async function registerProfileRoutes(
         }
       );
       return reply.send({ activeFocusedSprint: null });
+    }
+  );
+
+  app.get(
+    "/api/profile/export",
+    { preHandler: [requireAuth] },
+    async (_request, reply) => {
+      const { profile } = await recomputeAndPersistSnapshot(db);
+      const [userProgress, rawLogs, rawReviewLogs] = await Promise.all([
+        cols.userProgress.find({}).toArray(),
+        cols.engineeringLogs.find({}).sort({ createdAt: -1 }).toArray(),
+        cols.reviewLogs.find({}).sort({ reviewedAt: -1 }).limit(500).toArray(),
+      ]);
+
+      const engineeringLogs = rawLogs.map((doc) => ({
+        ...doc,
+        ...(doc._id ? { _id: String(doc._id) } : {}),
+      }));
+      const reviewLogs = rawReviewLogs.map((doc) => ({
+        ...doc,
+        ...(doc._id ? { _id: String(doc._id) } : {}),
+      }));
+
+      const backup = BenchBackupSchema.parse({
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        profile,
+        userProgress,
+        engineeringLogs,
+        reviewLogs,
+      });
+
+      return reply.send(backup);
+    }
+  );
+
+  app.post(
+    "/api/profile/import",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const backup = BenchBackupSchema.parse(request.body);
+      const nowIso = new Date().toISOString();
+
+      await cols.profile.updateOne(
+        { _id: "solo_profile" },
+        {
+          $set: {
+            displayName: backup.profile.displayName,
+            targetDreamProjects: backup.profile.targetDreamProjects,
+            settings: backup.profile.settings,
+            inventory: backup.profile.inventory,
+            activeFocusedSprint: backup.profile.activeFocusedSprint,
+            gamification: backup.profile.gamification,
+            updatedAt: nowIso,
+          },
+        }
+      );
+
+      for (const prog of backup.userProgress) {
+        await cols.userProgress.replaceOne({ _id: prog._id }, prog, {
+          upsert: true,
+        });
+      }
+
+      for (const entry of backup.engineeringLogs) {
+        const { _id: _omitId, ...entryWithoutId } = entry;
+        await cols.engineeringLogs.updateOne(
+          {
+            nodeId: entry.nodeId,
+            title: entry.title,
+            createdAt: entry.createdAt,
+          },
+          { $setOnInsert: entryWithoutId },
+          { upsert: true }
+        );
+      }
+
+      const { profile } = await recomputeAndPersistSnapshot(db);
+      return reply.send({
+        imported: {
+          progressCount: backup.userProgress.length,
+          logsCount: backup.engineeringLogs.length,
+        },
+        profile,
+      });
     }
   );
 }

@@ -50,6 +50,9 @@ function resolveRouteContext(pathname: string): {
   if (pathname.startsWith("/inventory")) {
     return { section: "inventory", pageTitle: "Inventory" };
   }
+  if (pathname.startsWith("/settings")) {
+    return { section: "settings", pageTitle: "Bench Settings" };
+  }
   return { section: "dashboard", pageTitle: "Dashboard" };
 }
 
