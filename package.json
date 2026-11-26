@@ -7,6 +7,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @mechatronics/web test:e2e",
     "dev": "pnpm --parallel --filter @mechatronics/api --filter @mechatronics/web dev",
     "dev:api": "pnpm --filter @mechatronics/api dev",
     "dev:web": "pnpm --filter @mechatronics/web dev",

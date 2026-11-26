@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import type { Profile } from "@mechatronics/domain";
 import {
@@ -13,13 +13,43 @@ import { AppShell } from "./components/layout/AppShell";
 import { TriageAssistantModal } from "./components/triage/TriageAssistantModal";
 import { BenchProvider, type TriageTargetOverride } from "./context/BenchContext";
 import { flushSyncQueue, getPendingSyncCount } from "./offline/syncManager";
-import { DashboardPage } from "./pages/DashboardPage";
-import { EngineeringLogPage } from "./pages/EngineeringLogPage";
-import { InventoryPage } from "./pages/InventoryPage";
-import { LessonWorkspacePage } from "./pages/LessonWorkspacePage";
-import { LoginPage } from "./pages/LoginPage";
-import { RevisionHubPage } from "./pages/RevisionHubPage";
-import { SkillTreePage } from "./pages/SkillTreePage";
+
+const LoginPage = lazy(() =>
+  import("./pages/LoginPage").then((m) => ({ default: m.LoginPage }))
+);
+const DashboardPage = lazy(() =>
+  import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
+);
+const SkillTreePage = lazy(() =>
+  import("./pages/SkillTreePage").then((m) => ({ default: m.SkillTreePage }))
+);
+const LessonWorkspacePage = lazy(() =>
+  import("./pages/LessonWorkspacePage").then((m) => ({
+    default: m.LessonWorkspacePage,
+  }))
+);
+const RevisionHubPage = lazy(() =>
+  import("./pages/RevisionHubPage").then((m) => ({ default: m.RevisionHubPage }))
+);
+const EngineeringLogPage = lazy(() =>
+  import("./pages/EngineeringLogPage").then((m) => ({
+    default: m.EngineeringLogPage,
+  }))
+);
+const InventoryPage = lazy(() =>
+  import("./pages/InventoryPage").then((m) => ({ default: m.InventoryPage }))
+);
+const SettingsPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="py-16 text-center font-mono text-xs text-slate-400">
+      Loading bench module...
+    </div>
+  );
+}
 
 export function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -119,89 +149,103 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
-        <Route
-          path="/login"
-          element={
-            profile ? (
-              <Navigate to="/" replace />
-            ) : (
-              <LoginPage onLogin={handleLogin} />
-            )
-          }
-        />
-        <Route
-          element={
-            profile ? (
-              <BenchProvider
-                hardwareMode={profile.settings.hardwareAccessMode}
-                onOpenTriage={(target) => {
-                  setTriageTarget(target ?? {});
-                  setTriageOpen(true);
-                }}
-              >
-                <AppShell
-                  profile={profile}
-                  aiStatus={aiStatus}
-                  online={online}
-                  pendingSyncCount={pendingSyncCount}
-                  onSyncNow={handleSyncNow}
-                  onOpenTriage={() => {
-                    setTriageTarget({});
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <Routes>
+          <Route
+            path="/login"
+            element={
+              profile ? (
+                <Navigate to="/" replace />
+              ) : (
+                <LoginPage onLogin={handleLogin} />
+              )
+            }
+          />
+          <Route
+            element={
+              profile ? (
+                <BenchProvider
+                  hardwareMode={profile.settings.hardwareAccessMode}
+                  onOpenTriage={(target) => {
+                    setTriageTarget(target ?? {});
                     setTriageOpen(true);
                   }}
-                  onToggleHardwareMode={handleToggleHardwareMode}
-                  onLogout={handleLogout}
+                >
+                  <AppShell
+                    profile={profile}
+                    aiStatus={aiStatus}
+                    online={online}
+                    pendingSyncCount={pendingSyncCount}
+                    onSyncNow={handleSyncNow}
+                    onOpenTriage={() => {
+                      setTriageTarget({});
+                      setTriageOpen(true);
+                    }}
+                    onToggleHardwareMode={handleToggleHardwareMode}
+                    onLogout={handleLogout}
+                  />
+                  <AiCopilotDrawer aiStatus={aiStatus} online={online} />
+                  <TriageAssistantModal
+                    open={triageOpen}
+                    onClose={() => setTriageOpen(false)}
+                    nodeId={triageTarget.nodeId}
+                    nodeTitle={triageTarget.nodeTitle}
+                  />
+                </BenchProvider>
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          >
+            <Route
+              path="/"
+              element={
+                <DashboardPage
+                  profile={profile!}
+                  onProfileUpdated={setProfile}
                 />
-                <AiCopilotDrawer aiStatus={aiStatus} online={online} />
-                <TriageAssistantModal
-                  open={triageOpen}
-                  onClose={() => setTriageOpen(false)}
-                  nodeId={triageTarget.nodeId}
-                  nodeTitle={triageTarget.nodeTitle}
+              }
+            />
+            <Route path="/tree" element={<SkillTreePage />} />
+            <Route
+              path="/node/:nodeId"
+              element={<LessonWorkspacePage onProfileRefresh={refreshProfile} />}
+            />
+            <Route
+              path="/reviews"
+              element={
+                <RevisionHubPage
+                  onProfileUpdated={setProfile}
+                  refreshProfile={refreshProfile}
                 />
-              </BenchProvider>
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        >
+              }
+            />
+            <Route path="/log" element={<EngineeringLogPage />} />
+            <Route
+              path="/inventory"
+              element={
+                <InventoryPage
+                  profile={profile!}
+                  onProfileUpdated={setProfile}
+                />
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <SettingsPage
+                  profile={profile!}
+                  onProfileUpdated={setProfile}
+                />
+              }
+            />
+          </Route>
           <Route
-            path="/"
-            element={
-              <DashboardPage
-                profile={profile!}
-                onProfileUpdated={setProfile}
-              />
-            }
+            path="*"
+            element={<Navigate to={profile ? "/" : "/login"} replace />}
           />
-          <Route path="/tree" element={<SkillTreePage />} />
-          <Route
-            path="/node/:nodeId"
-            element={<LessonWorkspacePage onProfileRefresh={refreshProfile} />}
-          />
-          <Route
-            path="/reviews"
-            element={
-              <RevisionHubPage
-                onProfileUpdated={setProfile}
-                refreshProfile={refreshProfile}
-              />
-            }
-          />
-          <Route path="/log" element={<EngineeringLogPage />} />
-          <Route
-            path="/inventory"
-            element={
-              <InventoryPage
-                profile={profile!}
-                onProfileUpdated={setProfile}
-              />
-            }
-          />
-        </Route>
-        <Route path="*" element={<Navigate to={profile ? "/" : "/login"} replace />} />
-      </Routes>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

@@ -5,6 +5,7 @@ import {
   NodeStatusSchema,
   TestTypeSchema,
 } from "./common.js";
+import { ProfileSchema } from "./profile.js";
 
 export const FsrsCardStateSchema = z.object({
   due: z.string().datetime(),
@@ -183,6 +184,7 @@ export const CopilotSectionSchema = z.enum([
   "revision",
   "log",
   "inventory",
+  "settings",
 ]);
 export type CopilotSection = z.infer<typeof CopilotSectionSchema>;
 
@@ -220,3 +222,13 @@ export const CopilotChatResponseSchema = z.object({
   provider: z.enum(["local", "cloud", "deterministic"]).optional(),
 });
 export type CopilotChatResponse = z.infer<typeof CopilotChatResponseSchema>;
+
+export const BenchBackupSchema = z.object({
+  schemaVersion: z.literal(1),
+  exportedAt: z.string().datetime(),
+  profile: ProfileSchema,
+  userProgress: z.array(UserProgressSchema),
+  engineeringLogs: z.array(EngineeringLogSchema),
+  reviewLogs: z.array(ReviewLogSchema).default([]),
+});
+export type BenchBackup = z.infer<typeof BenchBackupSchema>;

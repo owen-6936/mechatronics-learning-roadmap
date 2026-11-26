@@ -65,6 +65,7 @@ pnpm dev
 pnpm build       # Compile @mechatronics/domain, @mechatronics/api, and Vite bundle
 pnpm typecheck   # Strict TypeScript checks across all 3 workspaces
 pnpm test        # Domain unit tests + MongoDB API integration tests + Web UI tests
+pnpm test:e2e    # Playwright desktop (1440px) & mobile (390px) E2E responsive verification
 ```
 
 ---
@@ -77,7 +78,8 @@ pnpm test        # Domain unit tests + MongoDB API integration tests + Web UI te
 | **M2** | `apps/web` (Login, Dashboard + 5-Axis Radar, Skill Tree DAG, Lesson Workspace + Pre-Flight Gate, Inventory), Docs, CI/CD, Deployment configs | Complete | `feat/milestone-2-web-ui-docs-ci` → `main` (`release/v0.2.0`) |
 | **M3** | Isolated Docker `g++` C++ firmware grader, 5-Tier Testing Engine, FSRS Revision Hub, Engineering Log media uploads | Complete | `feat/milestone-3-testing-revision` → `main` (`release/v0.3.0`) |
 | **M4** | LM Studio local AI (`Nemotron 3 Nano 4B`), Feynman Mode, Socratic Triage, Offline-First PWA IndexedDB sync | Complete | `feat/milestone-4-ai-offline-pwa` → `main` (`release/v0.4.0`) |
-| **M5** | Navigation & Responsive UI Overhaul (Sidebar, Slim Telemetry Header, Mobile `<dialog>` Drawer + Bottom Bar, Skill Tree Phase List) + Context-Aware AI Copilot (`⌘K` / `/api/ai/chat`) | Complete (PR Ready) | `feat/milestone-5-polish-ai-copilot-responsive` |
+| **M5** | Navigation & Responsive UI Overhaul (Sidebar, Slim Telemetry Header, Mobile `<dialog>` Drawer + Bottom Bar, Skill Tree Phase List) + Context-Aware AI Copilot (`⌘K` / `/api/ai/chat`) | Complete | `feat/milestone-5-polish-ai-copilot-responsive` → `main` (`release/v0.5.0`) |
+| **M6** | Bench Settings & JSON Backup Export/Import (`SettingsPage`), Route Code-Splitting (`React.lazy`), Playwright E2E Responsive Suite (`desktop` + `mobile`) | Complete (PR Ready) | `feat/milestone-6-settings-codesplit-e2e` |
 
 ---
 

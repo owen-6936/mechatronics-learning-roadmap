@@ -32,7 +32,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": {
-        target: "http://localhost:4000",
+        target: process.env.VITE_DEV_API_TARGET ?? "http://localhost:4000",
         changeOrigin: true,
       },
     },
@@ -41,5 +41,6 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./test/setup.ts",
     globals: true,
+    exclude: ["e2e/**", "node_modules/**"],
   },
 });

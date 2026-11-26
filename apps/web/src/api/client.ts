@@ -1,5 +1,6 @@
 import type {
   ActiveFocusedSprint,
+  BenchBackup,
   CopilotChatRequest,
   CopilotChatResponse,
   CurriculumNode,
@@ -172,6 +173,15 @@ export const profileApi = {
   cancelSprint: () =>
     request<{ activeFocusedSprint: null }>("/api/sprints/cancel", {
       method: "POST",
+    }),
+  exportBackup: () => request<BenchBackup>("/api/profile/export"),
+  importBackup: (backup: BenchBackup) =>
+    request<{
+      imported: { progressCount: number; logsCount: number };
+      profile: Profile;
+    }>("/api/profile/import", {
+      method: "POST",
+      body: JSON.stringify(backup),
     }),
 };
 

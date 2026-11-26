@@ -2,7 +2,20 @@
 
 All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are documented in this file.
 
-## [0.5.0] - 2026-11-26 (Milestone 5 — Branch `feat/milestone-5-polish-ai-copilot-responsive`)
+## [0.6.0] - 2026-11-26 (Milestone 6 — Branch `feat/milestone-6-settings-codesplit-e2e`)
+
+### Added
+- **Bench Settings & Portable JSON Backups (`SettingsPage`, `/api/profile/export`, `/api/profile/import`)**:
+  - Dedicated `/settings` route allowing full configuration of `displayName`, `preferredFramework` (`esp-idf` / `platformio-arduino`), `hardwareAccessMode`, `hintAggressiveness`, `dailyGoalMinutes`, study window + timezone, and active Dream Project quests.
+  - Added `BenchBackupSchema` (`schemaVersion: 1`) with validated JSON download/restore across profile, all 30 node states, and engineering logs cleanly deduplicated.
+  - Added `"settings"` awareness to `BenchContext`, `AiCopilotDrawer`, and `DeterministicFallbackProvider`.
+- **Route-Level Code-Splitting (`apps/web`)**:
+  - Converted all 8 route pages in `App.tsx` to `React.lazy()` + `<Suspense>` chunks so Vite outputs modular bundles without `>500 kB` chunk warnings.
+- **Playwright E2E Responsive Suite (`apps/web/e2e/bench.spec.ts`)**:
+  - Automated end-to-end verification across `desktop-chromium` (`1440×900`) and `mobile-chromium` (`390×844`) testing auth, zero horizontal overflow, responsive sidebar/drawer/bottom bar, Skill Tree view switching, `⌘K` Context-Aware AI Copilot, Settings persistence, and JSON backup export against an isolated `mechatronics_e2e` MongoDB instance.
+  - Wired `pnpm test:e2e` into `.github/workflows/ci.yml`.
+
+## [0.5.0] - 2026-11-26 (Milestone 5 — `release/v0.5.0`)
 
 ### Added
 - **Context-Aware AI Bench Copilot (`POST /api/ai/chat`, `BenchContext`, `AiCopilotDrawer`)**:

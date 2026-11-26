@@ -15,6 +15,7 @@ import {
   Monitor,
   PackageCheck,
   RefreshCw,
+  Settings,
   ShieldAlert,
   Snowflake,
   Sparkles,
@@ -231,6 +232,21 @@ export function AppShell({
           <LifeBuoy className="h-4 w-4 shrink-0" />
           <span>Circuit Triage</span>
         </button>
+
+        <NavLink
+          to="/settings"
+          onClick={() => isDrawer && setMobileDrawerOpen(false)}
+          className={({ isActive }) =>
+            `flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+              isActive
+                ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-200"
+                : "border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700 hover:text-white"
+            }`
+          }
+        >
+          <Settings className="h-4 w-4 shrink-0" />
+          <span>Bench Settings</span>
+        </NavLink>
 
         <button
           type="button"
