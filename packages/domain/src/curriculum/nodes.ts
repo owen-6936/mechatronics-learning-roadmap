@@ -108,9 +108,9 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     resources: {
       videos: [
         {
-          title: "EEVblog #180 - Soldering Tutorial Part 1: Tools & Technique",
-          url: "https://www.youtube.com/watch?v=J5Sb21qbpEQ",
-          durationMin: 44,
+          title: "How to Use a Multimeter (Continuity, DC Voltage & Series Current)",
+          url: "https://www.youtube.com/watch?v=ts0EVc9vXcs",
+          durationMin: 15,
         },
       ],
       readings: [

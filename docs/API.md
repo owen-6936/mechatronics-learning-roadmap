@@ -40,10 +40,36 @@ All `/api/*` endpoints except `/api/health` and `/api/auth/login` require a vali
 
 ---
 
-## Planned Endpoints (Milestones 3 & 4)
+## 5-Tier Testing Engine & Penalties (Milestone 3)
 
-- `POST /api/tests/:nodeId/submit` — 5-Tier assessment grading (including Docker `g++` C++ sandbox & Wokwi verification)
-- `POST /api/tests/:nodeId/hil-proof` — Multipart Bench Proof upload & Engineering Log creation
-- `GET /api/reviews/warmup`, `GET /api/reviews/queue`, `POST /api/reviews/:nodeId`, `GET /api/reviews/mixed-signal` — FSRS review deck & warmups
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/tests/:nodeId/session?mode=standard\|hardcore` | Returns drill questions, schematic audit hotspots, C++ challenge, virtual lab config, Feynman rubric, and active retake lock. |
+| `POST` | `/api/tests/:nodeId/concept` | Grades standard or timed Hardcore concept/numeric drills; applies Magic Smoke / failure rollback / Retake Lock. |
+| `POST` | `/api/tests/:nodeId/schematic` | Grades interactive SVG schematic audit; enforces Instant-Fail Magic Smoke (`0%`) if safety-critical fault missed. |
+| `POST` | `/api/tests/:nodeId/cpp` | Compiles and tests C++ firmware fixes inside isolated `mechatronics-cpp-grader:latest` Docker `g++` container. |
+| `POST` | `/api/tests/:nodeId/virtual-lab` | Verifies Wokwi serial output + `diagram.json` parts/connections or simulator deliverable checklist. |
+| `POST` | `/api/tests/:nodeId/feynman` | Evaluates 2–3 sentence explanation deterministically against node rubric (`feynmanPassed` -> `mastered`). |
+| `POST` | `/api/tests/:nodeId/remedial` | Submits targeted remedial drill; 3 passes unlock Zero-Spam Retake Lock early. |
+| `POST` | `/api/tests/:nodeId/hil-proof` | Multipart Bench Proof upload (`files`, `voltageV`, `currentA`, `temperatureC`, `summary`), gated by Pre-Flight checks. |
+| `GET` | `/api/tests/:nodeId/attempts` | Returns last 20 test attempts for `nodeId`. |
+
+---
+
+## FSRS Revision Hub & Engineering Log (Milestone 3)
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/reviews/queue` | Returns due FSRS cards (respecting Focused Sprint Decay Shield) and 60/40 Debt Gate status. |
+| `POST` | `/api/reviews/:nodeId` | Applies FSRS rating (`1=Again..4=Easy`), appends immutable `review_logs` entry, updates streak & snapshot. |
+| `GET` | `/api/reviews/warmup` | Returns 3 weakness-driven warmup drills from failed `mistakeTags` and overdue cards. |
+| `GET` | `/api/reviews/mixed-signal` | Generates a 10-minute cross-phase interleaved drill. |
+| `GET` / `POST` / `DELETE` | `/api/logs`, `/api/logs/:logId` | Lists, creates (JSON or multipart), and deletes Personal Engineering Log entries. |
+| `GET` | `/api/media/:filename` | Auth-protected stream for uploaded Bench Proof attachments. |
+
+---
+
+## Planned Endpoints (Milestone 4)
+
 - `POST /api/ai/feynman/:nodeId`, `POST /api/ai/triage`, `POST /api/ai/mutate-problem` — LM Studio local AI + deterministic fallback
 - `POST /api/sync/batch` — Idempotent offline IndexedDB queue reconciliation

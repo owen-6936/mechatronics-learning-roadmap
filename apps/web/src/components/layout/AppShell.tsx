@@ -2,6 +2,8 @@ import { NavLink, Outlet } from "react-router-dom";
 import type { Profile } from "@mechatronics/domain";
 import {
   AlertTriangle,
+  BookText,
+  Brain,
   Cpu,
   Flame,
   GitBranch,
@@ -62,6 +64,19 @@ export function AppShell({
               <NavLink to="/tree" className={navLinkClass}>
                 <GitBranch className="h-4 w-4" />
                 <span>Skill Tree</span>
+              </NavLink>
+              <NavLink to="/reviews" className={navLinkClass}>
+                <Brain className="h-4 w-4" />
+                <span>Revision Hub</span>
+                {masterySnapshot.overdueReviewsCount > 0 && (
+                  <span className="rounded-full bg-rose-500/25 px-1.5 py-0.5 font-mono text-[10px] text-rose-200">
+                    {masterySnapshot.overdueReviewsCount}
+                  </span>
+                )}
+              </NavLink>
+              <NavLink to="/log" className={navLinkClass}>
+                <BookText className="h-4 w-4" />
+                <span>Build Log</span>
               </NavLink>
               <NavLink to="/inventory" className={navLinkClass}>
                 <PackageCheck className="h-4 w-4" />

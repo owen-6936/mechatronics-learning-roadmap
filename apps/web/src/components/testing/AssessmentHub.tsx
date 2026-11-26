@@ -1,0 +1,837 @@
+import { useEffect, useState, type FormEvent } from "react";
+import type { CurriculumNode, UserProgress } from "@mechatronics/domain";
+import {
+  AlertTriangle,
+  Brain,
+  CheckCircle2,
+  Code2,
+  Cpu,
+  Flame,
+  Lock,
+  MonitorCheck,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  Timer,
+  Upload,
+} from "lucide-react";
+import {
+  ApiError,
+  testsApi,
+  type TestOutcomeResponse,
+  type TestSessionResponse,
+} from "../../api/client";
+
+interface AssessmentHubProps {
+  node: CurriculumNode;
+  progress: UserProgress | null;
+  liveRetrievability: number;
+  onUpdated: () => Promise<void>;
+}
+
+type AssessmentTab =
+  | "concept"
+  | "schematic"
+  | "cpp"
+  | "virtual_lab"
+  | "hil_proof"
+  | "feynman";
+
+export function AssessmentHub({
+  node,
+  progress,
+  liveRetrievability,
+  onUpdated,
+}: AssessmentHubProps) {
+  const [session, setSession] = useState<TestSessionResponse | null>(null);
+  const [mode, setMode] = useState<"standard" | "hardcore">("standard");
+  const [tab, setTab] = useState<AssessmentTab>("concept");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [outcome, setOutcome] = useState<TestOutcomeResponse | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Concept drill state
+  const [answers, setAnswers] = useState<
+    Record<string, { selectedOptionId?: string; numericValue?: string }>
+  >({});
+
+  // Schematic audit state
+  const [selectedHotspots, setSelectedHotspots] = useState<string[]>([]);
+
+  // C++ editor state
+  const [cppCode, setCppCode] = useState("");
+
+  // Virtual lab state
+  const [serialOutput, setSerialOutput] = useState("");
+  const [diagramJson, setDiagramJson] = useState("");
+  const [vlabChecklist, setVlabChecklist] = useState(false);
+  const [vlabSummary, setVlabSummary] = useState("");
+
+  // HIL proof state
+  const [hilSummary, setHilSummary] = useState("");
+  const [hilVoltage, setHilVoltage] = useState("");
+  const [hilCurrent, setHilCurrent] = useState("");
+  const [hilTemp, setHilTemp] = useState("");
+  const [hilFiles, setHilFiles] = useState<FileList | null>(null);
+
+  // Feynman state
+  const [feynmanText, setFeynmanText] = useState("");
+
+  const loadSession = async (nextMode: "standard" | "hardcore") => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const s = await testsApi.getSession(node._id, nextMode);
+      setSession(s);
+      setAnswers({});
+      setSelectedHotspots([]);
+      if (s.cppChallenge) {
+        setCppCode(s.cppChallenge.starterCode);
+      }
+      if (node.tests[0]?.type === "schematic_audit") {
+        setTab("schematic");
+      } else if (node.tests[0]?.type === "code_debug" && s.cppChallenge) {
+        setTab("cpp");
+      } else {
+        setTab("concept");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    setOutcome(null);
+    setFeynmanText("");
+    void loadSession(mode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [node._id, mode]);
+
+  const handleOutcome = async (res: TestOutcomeResponse) => {
+    setOutcome(res);
+    await onUpdated();
+    const fresh = await testsApi.getSession(node._id, mode);
+    setSession(fresh);
+  };
+
+  const handleApiFailure = (err: unknown) => {
+    if (err instanceof ApiError) {
+      setErrorMsg(err.message);
+    } else {
+      setErrorMsg("Submission failed. Please check your connection.");
+    }
+  };
+
+  const submitConcept = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!session) return;
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const payloadAnswers = session.drillQuestions.map((q) => {
+        const a = answers[q.id];
+        return {
+          questionId: q.id,
+          ...(a?.selectedOptionId ? { selectedOptionId: a.selectedOptionId } : {}),
+          ...(a?.numericValue !== undefined && a.numericValue !== ""
+            ? { numericValue: Number(a.numericValue) }
+            : {}),
+        };
+      });
+      const res = await testsApi.submitConcept(node._id, {
+        mode,
+        seed: session.seed,
+        sessionId: session.sessionId,
+        answers: payloadAnswers,
+      });
+      await handleOutcome(res);
+    } catch (err) {
+      handleApiFailure(err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitSchematic = async () => {
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await testsApi.submitSchematic(node._id, selectedHotspots);
+      await handleOutcome(res);
+    } catch (err) {
+      handleApiFailure(err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitCpp = async () => {
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await testsApi.submitCpp(node._id, cppCode);
+      await handleOutcome(res);
+    } catch (err) {
+      handleApiFailure(err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitVirtualLab = async (e: FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await testsApi.submitVirtualLab(node._id, {
+        serialOutput,
+        diagramJson,
+        checklistConfirmed: vlabChecklist,
+        summary: vlabSummary,
+      });
+      await handleOutcome(res);
+    } catch (err) {
+      handleApiFailure(err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitHil = async (e: FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const fd = new FormData();
+      fd.set("summary", hilSummary);
+      if (hilVoltage) fd.set("voltageV", hilVoltage);
+      if (hilCurrent) fd.set("currentA", hilCurrent);
+      if (hilTemp) fd.set("temperatureC", hilTemp);
+      if (hilFiles) {
+        Array.from(hilFiles).forEach((f) => fd.append("files", f));
+      }
+      const res = await testsApi.submitHilProof(node._id, fd);
+      await handleOutcome(res);
+    } catch (err) {
+      handleApiFailure(err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitFeynman = async (e: FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await testsApi.submitFeynman(node._id, feynmanText);
+      await handleOutcome(res);
+    } catch (err) {
+      handleApiFailure(err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRemedialStep = async () => {
+    const tag =
+      session?.retakeLock?.requiredRemedialTags[0] ?? "safety_remediation";
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      await testsApi.submitRemedial(node._id, tag, "root_cause_fix");
+      await onUpdated();
+      const fresh = await testsApi.getSession(node._id, mode);
+      setSession(fresh);
+    } catch (err) {
+      handleApiFailure(err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading || !session) {
+    return (
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 text-xs text-slate-400">
+        Loading 5-Tier Testing Engine...
+      </section>
+    );
+  }
+
+  const tabs: Array<{ id: AssessmentTab; label: string; show: boolean }> = [
+    { id: "concept", label: "Concept / Hardcore", show: true },
+    { id: "schematic", label: "Schematic Audit", show: true },
+    { id: "cpp", label: "C++ Debug", show: Boolean(session.cppChallenge) },
+    { id: "virtual_lab", label: "Virtual Lab Verify", show: true },
+    {
+      id: "hil_proof",
+      label: "Bench Proof (HIL)",
+      show: node.requiresPhysicalHardware,
+    },
+    { id: "feynman", label: "Feynman Check", show: true },
+  ];
+
+  const examScore = progress?.examDebugScore ?? 0;
+  const labScore = progress?.labHilScore ?? 0;
+  const fsrsPct = Math.round(liveRetrievability * 100);
+  const totalSi = progress?.masteryScore ?? 0;
+
+  return (
+    <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-white">
+            5-Tier Skill-Testing &amp; Mastery Engine
+          </h2>
+          <p className="text-xs text-slate-400">
+            Pass Exam/Audit ({node.isGatekeeper ? "85%+" : "75%+"}), Virtual/HIL
+            Lab, and Feynman Check to unlock downstream nodes and reach{" "}
+            <strong className="text-emerald-300">Mastered</strong>.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setMode((m) => (m === "standard" ? "hardcore" : "standard"))
+            }
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+              mode === "hardcore"
+                ? "border-rose-500/60 bg-rose-500/20 text-rose-200"
+                : "border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-600"
+            }`}
+          >
+            <Timer className="h-3.5 w-3.5" />
+            <span>
+              {mode === "hardcore" ? "Hardcore Exam ON" : "Standard Mode"}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Live S_i Formula Breakdown */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
+          <div className="text-slate-400">Exam / Debug (35%)</div>
+          <div className="mt-1 font-mono text-sm font-bold text-cyan-300">
+            {examScore}%
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
+          <div className="text-slate-400">Lab / HIL Proof (35%)</div>
+          <div className="mt-1 font-mono text-sm font-bold text-indigo-300">
+            {labScore}%
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
+          <div className="text-slate-400">Live FSRS (30%)</div>
+          <div className="mt-1 font-mono text-sm font-bold text-amber-300">
+            {fsrsPct}%
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
+          <div className="text-slate-400">Node Score (S_i)</div>
+          <div className="mt-1 font-mono text-sm font-bold text-emerald-300">
+            {totalSi.toFixed(1)}%
+          </div>
+        </div>
+      </div>
+
+      {/* Zero-Spam Retake Lock Banner */}
+      {session.locked && session.retakeLock && (
+        <div className="rounded-xl border border-rose-500/50 bg-rose-950/40 p-4 text-xs text-rose-100">
+          <div className="flex items-center gap-2 font-semibold text-rose-300">
+            <Lock className="h-4 w-4" />
+            <span>
+              Zero-Spam Retake Lock Active ({session.retakeLock.completedRemedialTags.length}/
+              {session.retakeLock.requiredCount} Remedial Drills Done)
+            </span>
+          </div>
+          <p className="mt-1 text-rose-200/80">
+            Locked until{" "}
+            {new Date(session.retakeLock.lockedUntil).toLocaleString()} due to
+            missed tags:{" "}
+            <span className="font-mono">
+              {session.retakeLock.requiredRemedialTags.join(", ")}
+            </span>
+            . Complete 3 root-cause remediation checks to unlock early:
+          </p>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void handleRemedialStep()}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-slate-950 hover:bg-amber-300"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Complete Targeted Remedial Drill (
+            {session.retakeLock.completedRemedialTags.length + 1}/
+            {session.retakeLock.requiredCount})
+          </button>
+        </div>
+      )}
+
+      {/* Assessment Tier Tabs */}
+      <div className="flex flex-wrap gap-1.5 border-b border-slate-800 pb-3">
+        {tabs
+          .filter((t) => t.show)
+          .map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                tab === t.id
+                  ? "bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/50"
+                  : "bg-slate-950 text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+      </div>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200"
+        >
+          {errorMsg}
+        </div>
+      )}
+
+      {outcome && (
+        <div
+          className={`rounded-xl border p-4 text-xs ${
+            outcome.magicSmokeTriggered
+              ? "border-rose-500 bg-rose-950/70 text-rose-100"
+              : outcome.passed
+                ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-100"
+                : "border-amber-500/50 bg-amber-950/30 text-amber-100"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+            <span className="inline-flex items-center gap-1.5">
+              {outcome.magicSmokeTriggered ? (
+                <>
+                  <Flame className="h-4 w-4 text-rose-400" />
+                  MAGIC SMOKE TRIGGERED — 0% Instant Fail
+                </>
+              ) : outcome.passed ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  Passed ({outcome.score}%)
+                </>
+              ) : (
+                <>
+                  <AlertTriangle className="h-4 w-4 text-amber-400" />
+                  Needs Remediation ({outcome.score}%)
+                </>
+              )}
+            </span>
+            <span className="font-mono">
+              XP {outcome.xpDelta >= 0 ? `+${outcome.xpDelta}` : outcome.xpDelta}{" "}
+              · CMI {outcome.snapshot.cmiScore.toFixed(1)}%
+            </span>
+          </div>
+
+          {outcome.feynman && (
+            <div className="mt-2 space-y-1">
+              <p>{outcome.feynman.followUpQuestion}</p>
+              {outcome.feynman.missingConcepts.length > 0 && (
+                <p className="font-mono text-[11px] text-amber-300">
+                  Missing concepts: {outcome.feynman.missingConcepts.join(", ")}
+                </p>
+              )}
+            </div>
+          )}
+
+          {outcome.mistakeTags.length > 0 && !outcome.feynman && (
+            <p className="mt-1.5 font-mono text-[11px]">
+              Mistake tags: {outcome.mistakeTags.join(", ")}
+            </p>
+          )}
+
+          {outcome.unlockedNodeIds.length > 0 && (
+            <p className="mt-1.5 font-semibold text-cyan-300">
+              Unlocked next nodes: {outcome.unlockedNodeIds.join(", ")}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* TAB 1: Concept / Hardcore Drill */}
+      {tab === "concept" && (
+        <form onSubmit={(e) => void submitConcept(e)} className="space-y-4">
+          {session.drillQuestions.map((q, idx) => (
+            <div
+              key={q.id}
+              className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 text-xs space-y-2.5"
+            >
+              <div className="font-semibold text-slate-100">
+                {idx + 1}. {q.prompt}
+              </div>
+              {q.kind === "mcq" && q.options ? (
+                <div className="space-y-1.5">
+                  {q.options.map((opt) => (
+                    <label
+                      key={opt.id}
+                      className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-800/80 bg-slate-900/60 p-2.5 hover:border-slate-700"
+                    >
+                      <input
+                        type="radio"
+                        name={q.id}
+                        value={opt.id}
+                        checked={answers[q.id]?.selectedOptionId === opt.id}
+                        onChange={() =>
+                          setAnswers((prev) => ({
+                            ...prev,
+                            [q.id]: { selectedOptionId: opt.id },
+                          }))
+                        }
+                        className="mt-0.5"
+                      />
+                      <span className="text-slate-200">{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    step="any"
+                    value={answers[q.id]?.numericValue ?? ""}
+                    onChange={(e) =>
+                      setAnswers((prev) => ({
+                        ...prev,
+                        [q.id]: { numericValue: e.target.value },
+                      }))
+                    }
+                    placeholder="Enter calculated value"
+                    className="w-48 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white"
+                  />
+                  {q.unit && (
+                    <span className="font-mono text-slate-400">{q.unit}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+
+          <button
+            type="submit"
+            disabled={submitting || session.locked}
+            className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {submitting ? "Grading..." : "Submit Concept Drill"}
+          </button>
+        </form>
+      )}
+
+      {/* TAB 2: Interactive SVG Schematic Audit */}
+      {tab === "schematic" && (
+        <div className="space-y-4">
+          <div className="text-xs text-slate-300">
+            <strong>{session.schematicAudit.title}:</strong>{" "}
+            {session.schematicAudit.instructions}
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-3">
+            <svg viewBox="0 0 440 220" className="h-56 w-full min-w-[380px]">
+              <rect
+                x="12"
+                y="12"
+                width="416"
+                height="196"
+                rx="12"
+                fill="#020617"
+                stroke="#1e293b"
+                strokeWidth="2"
+              />
+              <line x1="60" y1="55" x2="380" y2="55" stroke="#334155" strokeWidth="2" />
+              <line x1="60" y1="165" x2="380" y2="165" stroke="#334155" strokeWidth="2" />
+              <line x1="220" y1="55" x2="220" y2="165" stroke="#334155" strokeWidth="2" />
+
+              {session.schematicAudit.hotspots.map((hs) => {
+                const isSelected = selectedHotspots.includes(hs.id);
+                return (
+                  <g
+                    key={hs.id}
+                    onClick={() =>
+                      setSelectedHotspots((prev) =>
+                        prev.includes(hs.id)
+                          ? prev.filter((id) => id !== hs.id)
+                          : [...prev, hs.id]
+                      )
+                    }
+                    className="cursor-pointer"
+                  >
+                    <rect
+                      x={hs.x - 84}
+                      y={hs.y - 22}
+                      width="168"
+                      height="44"
+                      rx="8"
+                      fill={isSelected ? "rgba(244,63,94,0.2)" : "#0f172a"}
+                      stroke={isSelected ? "#fb7185" : "#38bdf8"}
+                      strokeWidth={isSelected ? 2.5 : 1.5}
+                    />
+                    <text
+                      x={hs.x}
+                      y={hs.y + 4}
+                      textAnchor="middle"
+                      className="fill-slate-100 text-[10px] font-mono"
+                    >
+                      {hs.label}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          <div className="space-y-1.5 text-xs">
+            {session.schematicAudit.hotspots.map((hs) => (
+              <label
+                key={hs.id}
+                className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/70 p-2.5"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedHotspots.includes(hs.id)}
+                  onChange={() =>
+                    setSelectedHotspots((prev) =>
+                      prev.includes(hs.id)
+                        ? prev.filter((id) => id !== hs.id)
+                        : [...prev, hs.id]
+                    )
+                  }
+                  className="mt-0.5"
+                />
+                <span>
+                  <strong className="text-slate-100">{hs.label}:</strong>{" "}
+                  <span className="text-slate-400">{hs.description}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            disabled={submitting || session.locked}
+            onClick={() => void submitSchematic()}
+            className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+          >
+            <ShieldAlert className="h-3.5 w-3.5" />
+            {submitting ? "Auditing..." : "Submit Schematic Audit"}
+          </button>
+        </div>
+      )}
+
+      {/* TAB 3: Docker g++ C++ Debug */}
+      {tab === "cpp" && session.cppChallenge && (
+        <div className="space-y-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-xs">
+            <div className="flex items-center gap-1.5 font-semibold text-cyan-300">
+              <Code2 className="h-4 w-4" />
+              <span>{session.cppChallenge.title}</span>
+            </div>
+            <p className="mt-1 text-slate-300">{session.cppChallenge.prompt}</p>
+          </div>
+
+          <textarea
+            rows={12}
+            value={cppCode}
+            onChange={(e) => setCppCode(e.target.value)}
+            spellCheck={false}
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-emerald-200 focus:border-cyan-400 focus:outline-none"
+          />
+
+          {outcome?.sandboxResult && (
+            <pre className="max-h-40 overflow-auto rounded-xl border border-slate-800 bg-black p-3 font-mono text-[11px] text-slate-300">
+              {outcome.sandboxResult.stdout || outcome.sandboxResult.stderr}
+            </pre>
+          )}
+
+          <button
+            type="button"
+            disabled={submitting || session.locked}
+            onClick={() => void submitCpp()}
+            className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+          >
+            <Cpu className="h-3.5 w-3.5" />
+            {submitting ? "Compiling in Docker g++..." : "Compile & Test in Docker"}
+          </button>
+        </div>
+      )}
+
+      {/* TAB 4: Virtual Lab Verification */}
+      {tab === "virtual_lab" && (
+        <form onSubmit={(e) => void submitVirtualLab(e)} className="space-y-3 text-xs">
+          {session.virtualLab.simulator === "wokwi" ? (
+            <>
+              <div>
+                <label className="mb-1 block font-medium text-slate-200">
+                  Wokwi Serial Monitor Output (expected:{" "}
+                  <code className="text-emerald-300">
+                    {session.virtualLab.expectedSerialOutput ?? "any output"}
+                  </code>
+                  )
+                </label>
+                <textarea
+                  rows={3}
+                  value={serialOutput}
+                  onChange={(e) => setSerialOutput(e.target.value)}
+                  placeholder="Paste Wokwi Serial Monitor log..."
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 font-mono text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-medium text-slate-200">
+                  Wokwi diagram.json (optional if checklist checked below)
+                </label>
+                <textarea
+                  rows={4}
+                  value={diagramJson}
+                  onChange={(e) => setDiagramJson(e.target.value)}
+                  placeholder='{"parts": [...], "connections": [...]}'
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 font-mono text-xs text-white"
+                />
+              </div>
+            </>
+          ) : (
+            <div>
+              <label className="mb-1 block font-medium text-slate-200">
+                Simulator Deliverable Summary ({session.virtualLab.simulator.toUpperCase()})
+              </label>
+              <textarea
+                rows={3}
+                value={vlabSummary}
+                onChange={(e) => setVlabSummary(e.target.value)}
+                placeholder="Summarize what you simulated/measured (min 10 chars)..."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-xs text-white"
+              />
+            </div>
+          )}
+
+          <label className="flex items-center gap-2 text-slate-300">
+            <input
+              type="checkbox"
+              checked={vlabChecklist}
+              onChange={(e) => setVlabChecklist(e.target.checked)}
+            />
+            <span>I verified the virtual simulation wiring and behavior.</span>
+          </label>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-4 py-2 font-semibold text-white hover:bg-indigo-400 disabled:opacity-50"
+          >
+            <MonitorCheck className="h-3.5 w-3.5" />
+            {submitting ? "Verifying..." : "Verify Virtual Lab"}
+          </button>
+        </form>
+      )}
+
+      {/* TAB 5: Bench Proof (HIL) */}
+      {tab === "hil_proof" && (
+        <form onSubmit={(e) => void submitHil(e)} className="space-y-3 text-xs">
+          {node.preFlightSafetyChecks.length > 0 &&
+            !progress?.preFlightCompleted && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200">
+                Complete the 3-point Pre-Flight Safety Gate above before
+                submitting physical Bench Proof (HIL).
+              </div>
+            )}
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <input
+              type="number"
+              step="any"
+              value={hilVoltage}
+              onChange={(e) => setHilVoltage(e.target.value)}
+              placeholder="Rail Voltage (V)"
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
+            />
+            <input
+              type="number"
+              step="any"
+              value={hilCurrent}
+              onChange={(e) => setHilCurrent(e.target.value)}
+              placeholder="Load Current (A)"
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
+            />
+            <input
+              type="number"
+              step="any"
+              value={hilTemp}
+              onChange={(e) => setHilTemp(e.target.value)}
+              placeholder="Peak Temp (°C)"
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
+            />
+          </div>
+
+          <textarea
+            rows={3}
+            value={hilSummary}
+            onChange={(e) => setHilSummary(e.target.value)}
+            placeholder="Describe multimeter readings, continuity test result, or 60s stress test..."
+            className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-white"
+          />
+
+          <input
+            type="file"
+            multiple
+            accept="image/*,video/mp4,video/webm,.txt,.csv,.json"
+            onChange={(e) => setHilFiles(e.target.files)}
+            className="block w-full text-xs text-slate-300"
+          />
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            {submitting ? "Uploading Proof..." : "Submit Bench Proof (HIL)"}
+          </button>
+        </form>
+      )}
+
+      {/* TAB 6: Feynman Mode */}
+      {tab === "feynman" && (
+        <form onSubmit={(e) => void submitFeynman(e)} className="space-y-3 text-xs">
+          <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3.5">
+            <div className="flex items-center gap-1.5 font-semibold text-cyan-300">
+              <Brain className="h-4 w-4" />
+              <span>
+                Feynman Prompt (Pass Threshold: {session.feynmanRubric.passingScore}%)
+              </span>
+            </div>
+            <p className="mt-1 text-slate-200">{session.feynmanRubric.prompt}</p>
+          </div>
+
+          <textarea
+            rows={4}
+            value={feynmanText}
+            onChange={(e) => setFeynmanText(e.target.value)}
+            placeholder="Explain in 2–3 clear sentences in your own words..."
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white focus:border-cyan-400 focus:outline-none"
+          />
+
+          <button
+            type="submit"
+            disabled={submitting || feynmanText.trim().length < 10}
+            className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+          >
+            <Brain className="h-3.5 w-3.5" />
+            {submitting ? "Evaluating Explanation..." : "Submit Feynman Explanation"}
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}

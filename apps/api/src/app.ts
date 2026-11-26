@@ -1,11 +1,16 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import fastifyCors from "@fastify/cors";
+import fastifyMultipart from "@fastify/multipart";
 import type { Db } from "mongodb";
 import { ZodError } from "zod";
 import type { AppEnv } from "./config/env.js";
 import { registerAuthPlugin } from "./auth/authPlugin.js";
 import { registerProfileRoutes } from "./routes/profile.js";
 import { registerCurriculumRoutes } from "./routes/curriculum.js";
+import { registerTestRoutes } from "./routes/tests.js";
+import { registerReviewRoutes } from "./routes/reviews.js";
+import { registerLogRoutes } from "./routes/logs.js";
+import { LocalFsMediaStorage } from "./services/mediaStorage.js";
 
 export interface BuildAppOptions {
   env: AppEnv;
@@ -22,6 +27,12 @@ export async function buildApp(
   await app.register(fastifyCors, {
     origin: env.CORS_ORIGIN.split(",").map((s) => s.trim()),
     credentials: true,
+  });
+  await app.register(fastifyMultipart, {
+    limits: {
+      fileSize: 15 * 1024 * 1024,
+      files: 4,
+    },
   });
 
   app.setErrorHandler((error, _request, reply) => {
@@ -53,9 +64,14 @@ export async function buildApp(
     }
   });
 
+  const mediaStorage = new LocalFsMediaStorage(env.MEDIA_STORAGE_DIR);
+
   await registerAuthPlugin(app, env);
   await registerProfileRoutes(app, db);
   await registerCurriculumRoutes(app, db);
+  await registerTestRoutes(app, db, mediaStorage);
+  await registerReviewRoutes(app, db);
+  await registerLogRoutes(app, db, mediaStorage);
 
   return app;
 }

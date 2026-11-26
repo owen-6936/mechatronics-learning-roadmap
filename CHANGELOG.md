@@ -2,7 +2,22 @@
 
 All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are documented in this file.
 
-## [0.2.0] - 2026-11-26 (Milestone 2 — Branch `feat/milestone-2-web-ui-docs-ci`)
+## [0.3.0] - 2026-11-26 (Milestone 3 — Branch `feat/milestone-3-testing-revision`)
+
+### Added
+- **5-Tier Heavy Skill-Testing Engine (`@mechatronics/domain` & `@mechatronics/api`)**:
+  - Parameterized Concept Drills + timed Hardcore Exam Mode with seeded numeric mutation.
+  - Interactive SVG Schematic & Pinout Audits enforcing Instant-Fail "Magic Smoke" (`0%`).
+  - Isolated Docker `g++` C++ Firmware Grader (`docker/cpp-grader/Dockerfile` + `esp_mock.hpp`) running `--network=none --read-only` unit tests.
+  - Wokwi (`diagram.json` + serial regex) and simulator deliverable verification (`wokwiVerifier.ts`).
+  - Multipart Bench Proof (HIL) uploads gated by the 3-point Pre-Flight Safety Gate (`mediaStorage.ts`).
+  - Deterministic Feynman rubric evaluator (`gradeFeynmanDeterministic`), node progression (`available -> in_progress -> virtual_passed -> mastered`), downstream DAG unlocking, Zero-Spam 24h / 3-remedial-drill Retake Lock, failure rollback, streaks/freezes, and Boss badges.
+- **Revision Hub (`/reviews`) & Personal Engineering Log (`/log`)**:
+  - FSRS Recall Deck (`1=Again..4=Easy`) writing immutable `review_logs`, 5-Minute Weakness Warmups, and 10-Minute Mixed-Signal Sprints.
+  - Timestamped Build Journal with measurements, tags, and media attachments.
+- **Curriculum Resource Fix**: Corrected `node_p0_multimeter` video link from Soldering tutorial to Multimeter tutorial.
+
+## [0.2.0] - 2026-11-26 (Milestone 2 — `release/v0.2.0`)
 
 ### Added
 - **Frontend Web Bench (`@mechatronics/web`)**:
