@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are documented in this file.
+
+## [0.2.0] - 2026-11-26 (Milestone 2 — Branch `feat/milestone-2-web-ui-docs-ci`)
+
+### Added
+- **Frontend Web Bench (`@mechatronics/web`)**:
+  - Vite + React 19 + Tailwind CSS v4 SPA with dark-bench oscilloscope theme and accessible native `<dialog>` modals.
+  - `LoginPage`: single-user bench unlock with deferred `:user-invalid` & `aria-invalid` validation.
+  - `DashboardPage`: live 1–100% CMI ring gauge, Class I–VI progression ladder, Probation alert banner, 5-axis SVG `CompetencyRadar`, 3 Core Pillars + 2 Foundations bars with 30-day deltas, Imbalance Alert, 7-Day Focused Sprint modal launcher, and active bench queue.
+  - `SkillTreePage`: 8-phase interactive DAG with SVG bezier prerequisite edges, zoom controls, Dream Project Quest Line filter pills, FSRS decay "rust" indicators, and `Bench Ready` / `Virtual Sandbox` badges.
+  - `LessonWorkspacePage`: one-click **"No Hardware Today"** toggle swapping physical bench steps for embedded Wokwi/Falstad sandboxes, mandatory 3-point **Pre-Flight Safety Gate** on high-current nodes, curated resources, Just-in-Time C++ topics, Feynman rubric, and persistent bench notes.
+  - `InventoryPage`: desk BOM inventory editor with catalog quick-add and live lab readiness preview.
+  - Web component & integration test suite (`apps/web/test/web.test.tsx`).
+- **CI/CD, Deployment & Documentation**:
+  - GitHub Actions CI (`.github/workflows/ci.yml`) and Release automation (`.github/workflows/release.yml`) backed by `mongo:7` service containers.
+  - `.github/PULL_REQUEST_TEMPLATE.md`, `apps/web/vercel.json`, `apps/api/Dockerfile`, `docker-compose.prod.yml`.
+  - Complete documentation suite under `docs/` (`ARCHITECTURE.md`, `CURRICULUM.md`, `API.md`, `CONTRIBUTING.md`, `DEPLOYMENT.md`).
+
+## [0.1.0] - 2026-11-26 (Milestone 1 — `release/v0.1.0`)
+
+### Added
+- `pnpm` monorepo with `packages/domain`, `apps/api`, and `docker-compose.yml` (`mongo:7`).
+- `@mechatronics/domain`: Zod schemas, 30-node Phases 0–7 curriculum seed (`curriculumWeight` = 100), `ts-fsrs` v6 scheduler & 60/40 Revision Debt Gate, CMI / Class I–VI / 7-day Probation / 5-Pillar scoring engine, Focused Sprint Decay Shield, Magic Smoke & Retake Lock penalties, and BOM matcher.
+- `@mechatronics/api`: Fastify 5 API with `scrypt` + `HttpOnly` JWT cookie auth, MongoDB index bootstrapper, idempotent `pnpm db:seed`, and core profile/inventory/sprint/curriculum/preflight endpoints.
+- Unit and integration test suites across `packages/domain` (18 tests) and `apps/api` (6 tests).

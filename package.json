@@ -7,7 +7,9 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "dev": "pnpm --parallel --filter @mechatronics/api --filter @mechatronics/web dev",
     "dev:api": "pnpm --filter @mechatronics/api dev",
+    "dev:web": "pnpm --filter @mechatronics/web dev",
     "db:seed": "pnpm --filter @mechatronics/api db:seed",
     "hash-password": "pnpm --filter @mechatronics/api hash-password"
   },
