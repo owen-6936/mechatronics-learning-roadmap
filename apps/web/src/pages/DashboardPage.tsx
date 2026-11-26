@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   CLASS_TIERS,
   type DomainKey,
+  type GrowthTimelinePoint,
   type Profile,
 } from "@mechatronics/domain";
 import {
@@ -21,6 +22,8 @@ import {
   type CurriculumResponse,
 } from "../api/client";
 import { CompetencyRadar } from "../components/dashboard/CompetencyRadar";
+import { GrowthTimelineChart } from "../components/dashboard/GrowthTimelineChart";
+import { HardwareBadgesShelf } from "../components/dashboard/HardwareBadgesShelf";
 import { ModalDialog } from "../components/ui/ModalDialog";
 import { useBenchContext } from "../context/BenchContext";
 
@@ -46,6 +49,19 @@ export function DashboardPage({
   onProfileUpdated,
 }: DashboardPageProps) {
   const [curriculum, setCurriculum] = useState<CurriculumResponse | null>(null);
+  const [timelinePoints, setTimelinePoints] = useState<GrowthTimelinePoint[]>(
+    () => [
+      {
+        timestamp: profile.masterySnapshot.computedAt,
+        cmi: profile.masterySnapshot.cmiScore,
+        programming: profile.masterySnapshot.pillars.programming.score,
+        electrical: profile.masterySnapshot.pillars.electrical.score,
+        mechanical: profile.masterySnapshot.pillars.mechanical.score,
+        math: profile.masterySnapshot.foundations.math.score,
+        physics: profile.masterySnapshot.foundations.physics.score,
+      },
+    ]
+  );
   const [loading, setLoading] = useState(true);
   const [sprintModalOpen, setSprintModalOpen] = useState(false);
   const [selectedDomain, setSelectedDomain] = useState<DomainKey>(
@@ -56,10 +72,16 @@ export function DashboardPage({
 
   useEffect(() => {
     let active = true;
-    curriculumApi
-      .getCurriculum()
-      .then((res) => {
-        if (active) setCurriculum(res);
+    Promise.all([
+      curriculumApi.getCurriculum(),
+      profileApi.getTimeline().catch(() => null),
+    ])
+      .then(([currRes, timeRes]) => {
+        if (!active) return;
+        setCurriculum(currRes);
+        if (timeRes && timeRes.points.length > 0) {
+          setTimelinePoints(timeRes.points);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -351,6 +373,16 @@ export function DashboardPage({
             </Link>
           </div>
         </section>
+      </div>
+
+      {/* Growth Timeline & Hardware Badges Row */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-7">
+          <GrowthTimelineChart points={timelinePoints} />
+        </div>
+        <div className="min-w-0 lg:col-span-5">
+          <HardwareBadgesShelf earnedBadges={profile.gamification.badges} />
+        </div>
       </div>
 
       {/* Active Queue / Next Up Nodes */}

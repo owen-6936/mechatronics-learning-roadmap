@@ -1141,7 +1141,7 @@ export function computeUnlockedNodeIds(
   return unlocked;
 }
 
-const BOSS_BADGES: Record<string, { badgeId: string; name: string }> = {
+export const BOSS_BADGES: Record<string, { badgeId: string; name: string }> = {
   node_p0_boss_sandbox: {
     badgeId: "clean_solder_10",
     name: "Zero Cold Joints",
@@ -1175,6 +1175,24 @@ const BOSS_BADGES: Record<string, { badgeId: string; name: string }> = {
     name: "Compute Cluster Grandmaster",
   },
 };
+
+export interface HardwareBadgeSpec {
+  nodeId: string;
+  phase: number;
+  badgeId: string;
+  name: string;
+}
+
+export const HARDWARE_BADGE_CATALOG: HardwareBadgeSpec[] = [
+  { nodeId: "node_p0_boss_sandbox", phase: 0, ...BOSS_BADGES.node_p0_boss_sandbox },
+  { nodeId: "node_p1_boss_brownout", phase: 1, ...BOSS_BADGES.node_p1_boss_brownout },
+  { nodeId: "node_p2_boss_telemetry", phase: 2, ...BOSS_BADGES.node_p2_boss_telemetry },
+  { nodeId: "node_p3_boss_cad_enclosure", phase: 3, ...BOSS_BADGES.node_p3_boss_cad_enclosure },
+  { nodeId: "node_p4_boss_ai_agent", phase: 4, ...BOSS_BADGES.node_p4_boss_ai_agent },
+  { nodeId: "node_p5_boss_drone_flight", phase: 5, ...BOSS_BADGES.node_p5_boss_drone_flight },
+  { nodeId: "node_p6_boss_carrier_pcb", phase: 6, ...BOSS_BADGES.node_p6_boss_carrier_pcb },
+  { nodeId: "node_p7_boss_compute_pool", phase: 7, ...BOSS_BADGES.node_p7_boss_compute_pool },
+];
 
 function toCalendarDate(now: Date, timeZone: string): string {
   try {

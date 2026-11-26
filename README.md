@@ -79,7 +79,8 @@ pnpm test:e2e    # Playwright desktop (1440px) & mobile (390px) E2E responsive v
 | **M3** | Isolated Docker `g++` C++ firmware grader, 5-Tier Testing Engine, FSRS Revision Hub, Engineering Log media uploads | Complete | `feat/milestone-3-testing-revision` → `main` (`release/v0.3.0`) |
 | **M4** | LM Studio local AI (`Nemotron 3 Nano 4B`), Feynman Mode, Socratic Triage, Offline-First PWA IndexedDB sync | Complete | `feat/milestone-4-ai-offline-pwa` → `main` (`release/v0.4.0`) |
 | **M5** | Navigation & Responsive UI Overhaul (Sidebar, Slim Telemetry Header, Mobile `<dialog>` Drawer + Bottom Bar, Skill Tree Phase List) + Context-Aware AI Copilot (`⌘K` / `/api/ai/chat`) | Complete | `feat/milestone-5-polish-ai-copilot-responsive` → `main` (`release/v0.5.0`) |
-| **M6** | Bench Settings & JSON Backup Export/Import (`SettingsPage`), Route Code-Splitting (`React.lazy`), Playwright E2E Responsive Suite (`desktop` + `mobile`) | Complete (PR Ready) | `feat/milestone-6-settings-codesplit-e2e` |
+| **M6** | Bench Settings & JSON Backup Export/Import (`SettingsPage`), Route Code-Splitting (`React.lazy`), Playwright E2E Responsive Suite (`desktop` + `mobile`) | Complete | `feat/milestone-6-settings-codesplit-e2e` → `main` (`release/v0.6.0`) |
+| **M7** | CMI & Pillar Growth Timeline (`GET /api/profile/timeline`), 8 Hardware Badges Showcase, Full Spec Completion | Complete | `feat/milestone-7-timeline-badges-v1` → `main` (`release/v1.0.0`) |
 
 ---
 

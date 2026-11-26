@@ -8,6 +8,7 @@ import type {
   DrillQuestion,
   EngineeringLog,
   FeynmanGradeResponse,
+  GrowthTimelineResponse,
   HardwareReadiness,
   InventoryItem,
   MasterySnapshot,
@@ -183,6 +184,7 @@ export const profileApi = {
       method: "POST",
       body: JSON.stringify(backup),
     }),
+  getTimeline: () => request<GrowthTimelineResponse>("/api/profile/timeline"),
 };
 
 export const curriculumApi = {

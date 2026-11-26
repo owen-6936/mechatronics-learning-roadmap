@@ -6,6 +6,7 @@ import {
   CURRICULUM_NODES,
   DomainKeySchema,
   DreamProjectIdSchema,
+  GrowthTimelineResponseSchema,
   InventoryItemSchema,
   ProfileSettingsSchema,
   STARTER_PARTS_CATALOG,
@@ -274,6 +275,48 @@ export async function registerProfileRoutes(
         },
         profile,
       });
+    }
+  );
+
+  app.get(
+    "/api/profile/timeline",
+    { preHandler: [requireAuth] },
+    async (_request, reply) => {
+      const { profile } = await recomputeAndPersistSnapshot(db);
+      const recentReviews = await cols.reviewLogs
+        .find({})
+        .sort({ reviewedAt: -1 })
+        .limit(60)
+        .toArray();
+
+      const chronological = [...recentReviews].reverse().map((log) => ({
+        timestamp: log.reviewedAt,
+        cmi: log.cmiAfter,
+        programming: log.domainScoresAfter.programming,
+        electrical: log.domainScoresAfter.electrical,
+        mechanical: log.domainScoresAfter.mechanical,
+        math: log.domainScoresAfter.math,
+        physics: log.domainScoresAfter.physics,
+      }));
+
+      const snap = profile.masterySnapshot;
+      const livePoint = {
+        timestamp: snap.computedAt,
+        cmi: snap.cmiScore,
+        programming: snap.pillars.programming.score,
+        electrical: snap.pillars.electrical.score,
+        mechanical: snap.pillars.mechanical.score,
+        math: snap.foundations.math.score,
+        physics: snap.foundations.physics.score,
+      };
+
+      const points =
+        chronological.length > 0 &&
+        chronological[chronological.length - 1].timestamp === livePoint.timestamp
+          ? chronological
+          : [...chronological, livePoint];
+
+      return reply.send(GrowthTimelineResponseSchema.parse({ points }));
     }
   );
 }

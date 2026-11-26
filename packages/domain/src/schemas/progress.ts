@@ -232,3 +232,19 @@ export const BenchBackupSchema = z.object({
   reviewLogs: z.array(ReviewLogSchema).default([]),
 });
 export type BenchBackup = z.infer<typeof BenchBackupSchema>;
+
+export const GrowthTimelinePointSchema = z.object({
+  timestamp: z.string().datetime(),
+  cmi: z.number().min(0).max(100),
+  programming: z.number().min(0).max(100),
+  electrical: z.number().min(0).max(100),
+  mechanical: z.number().min(0).max(100),
+  math: z.number().min(0).max(100),
+  physics: z.number().min(0).max(100),
+});
+export type GrowthTimelinePoint = z.infer<typeof GrowthTimelinePointSchema>;
+
+export const GrowthTimelineResponseSchema = z.object({
+  points: z.array(GrowthTimelinePointSchema),
+});
+export type GrowthTimelineResponse = z.infer<typeof GrowthTimelineResponseSchema>;
