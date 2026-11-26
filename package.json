@@ -1,0 +1,20 @@
+{
+  "name": "mechatronics-learning-roadmap",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "dev:api": "pnpm --filter @mechatronics/api dev",
+    "db:seed": "pnpm --filter @mechatronics/api db:seed",
+    "hash-password": "pnpm --filter @mechatronics/api hash-password"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

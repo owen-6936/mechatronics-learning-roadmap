@@ -1,0 +1,193 @@
+import type { FastifyInstance } from "fastify";
+import type { Db } from "mongodb";
+import { z } from "zod";
+import {
+  CURRICULUM_NODES,
+  DomainKeySchema,
+  DreamProjectIdSchema,
+  InventoryItemSchema,
+  ProfileSettingsSchema,
+  STARTER_PARTS_CATALOG,
+  evaluateNodeHardwareReadiness,
+} from "@mechatronics/domain";
+import { requireAuth } from "../auth/authPlugin.js";
+import { getCollections } from "../db/mongo.js";
+import { recomputeAndPersistSnapshot } from "../services/masteryService.js";
+
+const UpdateProfileSchema = z.object({
+  displayName: z.string().min(1).max(80).optional(),
+  targetDreamProjects: z.array(DreamProjectIdSchema).min(1).optional(),
+  settings: ProfileSettingsSchema.partial().optional(),
+});
+
+const UpdateInventorySchema = z.object({
+  inventory: z.array(InventoryItemSchema),
+});
+
+const StartSprintSchema = z.object({
+  domain: DomainKeySchema,
+  durationDays: z.number().int().min(1).max(14).default(7),
+});
+
+export async function registerProfileRoutes(
+  app: FastifyInstance,
+  db: Db
+): Promise<void> {
+  const cols = getCollections(db);
+
+  app.get(
+    "/api/profile",
+    { preHandler: [requireAuth] },
+    async (_request, reply) => {
+      const { profile } = await recomputeAndPersistSnapshot(db);
+      return reply.send(profile);
+    }
+  );
+
+  app.patch(
+    "/api/profile",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const body = UpdateProfileSchema.parse(request.body);
+      const current = await cols.profile.findOne({ _id: "solo_profile" });
+      if (!current) {
+        return reply.code(404).send({ error: "Profile not found" });
+      }
+
+      const nextSettings = body.settings
+        ? { ...current.settings, ...body.settings }
+        : current.settings;
+
+      const updateFields: Record<string, unknown> = {
+        updatedAt: new Date().toISOString(),
+        settings: nextSettings,
+      };
+      if (body.displayName !== undefined) {
+        updateFields.displayName = body.displayName;
+      }
+      if (body.targetDreamProjects !== undefined) {
+        updateFields.targetDreamProjects = body.targetDreamProjects;
+      }
+
+      await cols.profile.updateOne(
+        { _id: "solo_profile" },
+        { $set: updateFields }
+      );
+      const { profile } = await recomputeAndPersistSnapshot(db);
+      return reply.send(profile);
+    }
+  );
+
+  app.get(
+    "/api/inventory/catalog",
+    { preHandler: [requireAuth] },
+    async (_request, reply) => {
+      return reply.send({ parts: STARTER_PARTS_CATALOG });
+    }
+  );
+
+  app.put(
+    "/api/profile/inventory",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const body = UpdateInventorySchema.parse(request.body);
+      const current = await cols.profile.findOne({ _id: "solo_profile" });
+      if (!current) {
+        return reply.code(404).send({ error: "Profile not found" });
+      }
+
+      const nowIso = new Date().toISOString();
+      await cols.profile.updateOne(
+        { _id: "solo_profile" },
+        {
+          $set: {
+            inventory: body.inventory,
+            updatedAt: nowIso,
+          },
+        }
+      );
+
+      const nodes = await cols.curriculumNodes
+        .find({})
+        .sort({ phase: 1, order: 1 })
+        .toArray();
+      const readinessSummary = nodes.map((node) => ({
+        nodeId: node._id,
+        title: node.title,
+        phase: node.phase,
+        ...evaluateNodeHardwareReadiness(
+          node,
+          body.inventory,
+          current.settings.hardwareAccessMode
+        ),
+      }));
+
+      return reply.send({
+        inventory: body.inventory,
+        readinessSummary,
+      });
+    }
+  );
+
+  app.post(
+    "/api/sprints/start",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const body = StartSprintSchema.parse(request.body);
+      const now = new Date();
+      const endsAt = new Date(
+        now.getTime() + body.durationDays * 24 * 60 * 60 * 1000
+      );
+
+      // Pick highest-weight incomplete node in that domain as Sprint Boss
+      const progressList = await cols.userProgress.find({}).toArray();
+      const progressMap = new Map(progressList.map((p) => [p._id, p]));
+      const sprintBoss = CURRICULUM_NODES.filter(
+        (n) =>
+          n.domainWeights[body.domain] >= 0.2 &&
+          progressMap.get(n._id)?.status !== "mastered"
+      ).sort(
+        (a, b) =>
+          b.domainWeights[body.domain] - a.domainWeights[body.domain] ||
+          a.phase - b.phase
+      )[0];
+
+      const sprint = {
+        domain: body.domain,
+        startedAt: now.toISOString(),
+        endsAt: endsAt.toISOString(),
+        sprintBossNodeId: sprintBoss?._id,
+        sprintBossCompleted: false,
+      };
+
+      await cols.profile.updateOne(
+        { _id: "solo_profile" },
+        {
+          $set: {
+            activeFocusedSprint: sprint,
+            updatedAt: now.toISOString(),
+          },
+        }
+      );
+
+      return reply.send({ activeFocusedSprint: sprint });
+    }
+  );
+
+  app.post(
+    "/api/sprints/cancel",
+    { preHandler: [requireAuth] },
+    async (_request, reply) => {
+      await cols.profile.updateOne(
+        { _id: "solo_profile" },
+        {
+          $set: {
+            activeFocusedSprint: null,
+            updatedAt: new Date().toISOString(),
+          },
+        }
+      );
+      return reply.send({ activeFocusedSprint: null });
+    }
+  );
+}
