@@ -22,6 +22,7 @@ import {
 } from "../api/client";
 import { CompetencyRadar } from "../components/dashboard/CompetencyRadar";
 import { ModalDialog } from "../components/ui/ModalDialog";
+import { useBenchContext } from "../context/BenchContext";
 
 interface DashboardPageProps {
   profile: Profile;
@@ -51,6 +52,7 @@ export function DashboardPage({
     profile.masterySnapshot.imbalanceAlert?.laggingDomain ?? "mechanical"
   );
   const [sprintBusy, setSprintBusy] = useState(false);
+  const { openCopilot } = useBenchContext();
 
   useEffect(() => {
     let active = true;
@@ -323,13 +325,31 @@ export function DashboardPage({
             )}
           </div>
 
-          <Link
-            to="/tree"
-            className="mt-4 inline-flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-cyan-500/50 hover:text-white"
-          >
-            <span>Open Full Skill Tree DAG</span>
-            <ArrowRight className="h-4 w-4 text-cyan-400" />
-          </Link>
+          <div className="mt-4 space-y-2">
+            <button
+              type="button"
+              onClick={() =>
+                openCopilot(
+                  "Build a focused 30-minute study plan based on my CMI, lagging pillar, and overdue reviews."
+                )
+              }
+              className="flex w-full items-center justify-between rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-4 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5" />
+                Ask AI to plan today&apos;s session
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+
+            <Link
+              to="/tree"
+              className="inline-flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-cyan-500/50 hover:text-white"
+            >
+              <span>Open Full Skill Tree DAG</span>
+              <ArrowRight className="h-4 w-4 text-cyan-400" />
+            </Link>
+          </div>
         </section>
       </div>
 

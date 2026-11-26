@@ -2,7 +2,19 @@
 
 All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are documented in this file.
 
-## [0.4.0] - 2026-11-26 (Milestone 4 — Branch `feat/milestone-4-ai-offline-pwa`)
+## [0.5.0] - 2026-11-26 (Milestone 5 — Branch `feat/milestone-5-polish-ai-copilot-responsive`)
+
+### Added
+- **Context-Aware AI Bench Copilot (`POST /api/ai/chat`, `BenchContext`, `AiCopilotDrawer`)**:
+  - Accessible everywhere via top-bar **AI Copilot** button (`⌘K` / `Ctrl+K`) and contextual CTAs in Dashboard & Lesson Workspace.
+  - Automatically tracks live app route, section, active curriculum node, active assessment/revision tab, Dream Project quest filter, and hardware mode (`hybrid` vs `virtual_only`).
+  - Hydrates live MongoDB runtime telemetry (`CMI`, lagging pillar, overdue FSRS Debt Gate, missing BOM SKUs, node safety rules, and recent failed `mistakeTags`) across both `OpenAICompatibleAIProvider` (LM Studio / Cloud) and `DeterministicFallbackProvider`.
+  - Renders dynamic location-specific starter prompts, one-click `4-Step Circuit Triage` handoff, and jump-to-route suggestions.
+- **Navigation, Visual Craft & Responsive Overhaul (`apps/web`)**:
+  - Replaced cluttered single-row wrapping header with a permanent desktop sidebar (`248px`), slim single-row top telemetry header with live route breadcrumb, native modal `<dialog>` mobile navigation drawer, and fixed mobile bottom tab bar (`env(safe-area-inset-bottom)`).
+  - Added responsive `Phase List` view + Phase 0–7 jump bar alongside the desktop `DAG Canvas` in `SkillTreePage`, scrollable assessment tabs in `AssessmentHub`, `scrollbar-gutter: stable`, and `.bench-grid-bg` aesthetic.
+
+## [0.4.0] - 2026-11-26 (Milestone 4 — `release/v0.4.0`)
 
 ### Added
 - **Local AI Provider Abstraction (`apps/api/src/services/aiProvider.ts`)**:

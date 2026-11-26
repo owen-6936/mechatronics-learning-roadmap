@@ -17,6 +17,7 @@ import {
   type WarmupItem,
 } from "../api/client";
 import { enqueueSyncEvent } from "../offline/syncManager";
+import { useBenchContext } from "../context/BenchContext";
 
 interface RevisionHubPageProps {
   onProfileUpdated: (next: Profile) => void;
@@ -25,6 +26,11 @@ interface RevisionHubPageProps {
 
 export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
   const [tab, setTab] = useState<"fsrs" | "warmup" | "mixed">("fsrs");
+  const { setContextPatch } = useBenchContext();
+
+  useEffect(() => {
+    setContextPatch({ activeTab: tab });
+  }, [tab, setContextPatch]);
   const [queue, setQueue] = useState<ReviewQueueResponse | null>(null);
   const [warmup, setWarmup] = useState<WarmupItem[]>([]);
   const [mixed, setMixed] = useState<{

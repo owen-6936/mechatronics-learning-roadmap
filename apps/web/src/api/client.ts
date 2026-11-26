@@ -1,5 +1,7 @@
 import type {
   ActiveFocusedSprint,
+  CopilotChatRequest,
+  CopilotChatResponse,
   CurriculumNode,
   DomainKey,
   DrillQuestion,
@@ -432,6 +434,11 @@ export const aiApi = {
     request<MutatedProblemResponse>("/api/ai/mutate-problem", {
       method: "POST",
       body: JSON.stringify({ nodeId, seed }),
+    }),
+  chat: (payload: CopilotChatRequest) =>
+    request<CopilotChatResponse>("/api/ai/chat", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 };
 

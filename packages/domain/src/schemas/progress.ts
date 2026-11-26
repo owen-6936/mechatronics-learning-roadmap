@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { DomainKeySchema, NodeStatusSchema, TestTypeSchema } from "./common.js";
+import {
+  DomainKeySchema,
+  HardwareAccessModeSchema,
+  NodeStatusSchema,
+  TestTypeSchema,
+} from "./common.js";
 
 export const FsrsCardStateSchema = z.object({
   due: z.string().datetime(),
@@ -170,3 +175,48 @@ export const SyncBatchRequestSchema = z.object({
   events: z.array(SyncEventSchema).max(100),
 });
 export type SyncBatchRequest = z.infer<typeof SyncBatchRequestSchema>;
+
+export const CopilotSectionSchema = z.enum([
+  "dashboard",
+  "skill_tree",
+  "lesson",
+  "revision",
+  "log",
+  "inventory",
+]);
+export type CopilotSection = z.infer<typeof CopilotSectionSchema>;
+
+export const CopilotContextSchema = z.object({
+  route: z.string().min(1),
+  section: CopilotSectionSchema,
+  pageTitle: z.string().min(1),
+  nodeId: z.string().optional(),
+  nodeTitle: z.string().optional(),
+  activeTab: z.string().optional(),
+  questFilter: z.string().optional(),
+  hardwareMode: HardwareAccessModeSchema.optional(),
+  extraNotes: z.string().max(1000).optional(),
+});
+export type CopilotContext = z.infer<typeof CopilotContextSchema>;
+
+export const CopilotChatMessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().min(1).max(4000),
+});
+export type CopilotChatMessage = z.infer<typeof CopilotChatMessageSchema>;
+
+export const CopilotChatRequestSchema = z.object({
+  message: z.string().min(1).max(2000),
+  context: CopilotContextSchema,
+  history: z.array(CopilotChatMessageSchema).max(16).optional(),
+});
+export type CopilotChatRequest = z.infer<typeof CopilotChatRequestSchema>;
+
+export const CopilotChatResponseSchema = z.object({
+  reply: z.string().min(1),
+  contextSummary: z.string().min(1),
+  suggestedPrompts: z.array(z.string()).max(4),
+  suggestedRoute: z.string().optional(),
+  provider: z.enum(["local", "cloud", "deterministic"]).optional(),
+});
+export type CopilotChatResponse = z.infer<typeof CopilotChatResponseSchema>;
