@@ -2,7 +2,16 @@
 
 All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are documented in this file.
 
-## [0.6.0] - 2026-11-26 (Milestone 6 — Branch `feat/milestone-6-settings-codesplit-e2e`)
+## [1.0.0] - 2026-11-26 (Milestone 7 — `release/v1.0.0` Full Spec Completion)
+
+### Added
+- **CMI & Pillar Historical Growth Timeline (`GET /api/profile/timeline`, `GrowthTimelineChart`)**:
+  - Serves chronological CMI and 5-domain scores from `review_logs` + live snapshot telemetry.
+  - Renders an interactive multi-overlay SVG timeline on `DashboardPage`.
+- **Hardware Boss Badges Showcase (`HARDWARE_BADGE_CATALOG`, `HardwareBadgesShelf`)**:
+  - Surfaces all 8 Phase Boss badges (`Zero Cold Joints` through `Compute Cluster Grandmaster`) with unlock status, earned timestamps, and deep-links to Boss labs.
+
+## [0.6.0] - 2026-11-26 (Milestone 6 — `release/v0.6.0`)
 
 ### Added
 - **Bench Settings & Portable JSON Backups (`SettingsPage`, `/api/profile/export`, `/api/profile/import`)**:

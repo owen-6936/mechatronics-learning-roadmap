@@ -17,6 +17,10 @@ test.describe("Mechatronics Bench E2E & Responsive Flow", () => {
 
     await expect(page.getByText(/Curriculum Mastery Index/i)).toBeVisible();
     await expect(page.getByText(/Multi-Pillar Competency Radar/i)).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: /CMI and Pillar Growth Timeline/i })
+    ).toBeVisible();
+    await expect(page.getByText(/Hardware Badges/i)).toBeVisible();
 
     // Zero horizontal overflow check on Dashboard
     const dashNoOverflow = await page.evaluate(
