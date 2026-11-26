@@ -17,6 +17,7 @@ import { requireAuth } from "../auth/authPlugin.js";
 import { getCollections } from "../db/mongo.js";
 import { runCppInDockerSandbox } from "../services/cppSandboxRunner.js";
 import type { MediaStorage } from "../services/mediaStorage.js";
+import type { ResilientAIProvider } from "../services/aiProvider.js";
 import { recordTestOutcome } from "../services/testEngineService.js";
 import { verifyVirtualLabSubmission } from "../services/wokwiVerifier.js";
 
@@ -73,7 +74,8 @@ interface ExamSessionDoc {
 export async function registerTestRoutes(
   app: FastifyInstance,
   db: Db,
-  mediaStorage: MediaStorage
+  mediaStorage: MediaStorage,
+  aiProvider?: ResilientAIProvider
 ): Promise<void> {
   const cols = getCollections(db);
   const examSessions = db.collection<ExamSessionDoc>("exam_sessions");
@@ -377,10 +379,13 @@ export async function registerTestRoutes(
         return reply.code(404).send({ error: "Curriculum node not found" });
       }
 
-      const feynmanRes = gradeFeynmanDeterministic(
-        node.feynmanRubric,
-        body.explanation
-      );
+      const feynmanRes = aiProvider
+        ? await aiProvider.gradeFeynman({
+            nodeTitle: node.title,
+            rubric: node.feynmanRubric,
+            explanation: body.explanation,
+          })
+        : gradeFeynmanDeterministic(node.feynmanRubric, body.explanation);
 
       const outcome = await recordTestOutcome(db, {
         node,

@@ -1,9 +1,33 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(!process.env.VITEST
+      ? [
+          VitePWA({
+            registerType: "autoUpdate",
+            manifest: {
+              name: "ESP32-S3 Mechatronics Mastery",
+              short_name: "Mechatronics",
+              description:
+                "Offline-first ESP32-S3 mechatronics curriculum, 5-tier testing engine, and FSRS v6 bench companion.",
+              theme_color: "#020617",
+              background_color: "#020617",
+              display: "standalone",
+              start_url: "/",
+            },
+            workbox: {
+              globPatterns: ["**/*.{js,css,html,svg,png,ico,webmanifest}"],
+            },
+          }),
+        ]
+      : []),
+  ],
   server: {
     port: 5173,
     proxy: {

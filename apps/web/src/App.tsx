@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import type { Profile } from "@mechatronics/domain";
-import { authApi, profileApi } from "./api/client";
+import {
+  aiApi,
+  authApi,
+  profileApi,
+  syncApi,
+  type AIStatusReport,
+} from "./api/client";
 import { AppShell } from "./components/layout/AppShell";
+import { TriageAssistantModal } from "./components/triage/TriageAssistantModal";
+import { flushSyncQueue, getPendingSyncCount } from "./offline/syncManager";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EngineeringLogPage } from "./pages/EngineeringLogPage";
 import { InventoryPage } from "./pages/InventoryPage";
@@ -14,12 +22,37 @@ import { SkillTreePage } from "./pages/SkillTreePage";
 export function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [aiStatus, setAiStatus] = useState<AIStatusReport | null>(null);
+  const [online, setOnline] = useState(
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [triageOpen, setTriageOpen] = useState(false);
+
+  const refreshSyncCount = async () => {
+    setPendingSyncCount(await getPendingSyncCount());
+  };
+
+  const handleSyncNow = async () => {
+    try {
+      const res = await flushSyncQueue((events) => syncApi.batch(events));
+      setPendingSyncCount(res.remainingCount);
+      if (res.syncedCount > 0) {
+        const prof = await profileApi.getProfile();
+        setProfile(prof);
+      }
+    } catch {
+      await refreshSyncCount();
+    }
+  };
 
   const loadSession = async () => {
     try {
       await authApi.me();
       const prof = await profileApi.getProfile();
       setProfile(prof);
+      aiApi.getStatus().then(setAiStatus).catch(() => {});
+      await refreshSyncCount();
     } catch {
       setProfile(null);
     } finally {
@@ -29,12 +62,26 @@ export function App() {
 
   useEffect(() => {
     void loadSession();
+    const onOnline = () => {
+      setOnline(true);
+      void handleSyncNow();
+    };
+    const onOffline = () => setOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleLogin = async (password: string) => {
     await authApi.login(password);
     const prof = await profileApi.getProfile();
     setProfile(prof);
+    aiApi.getStatus().then(setAiStatus).catch(() => {});
+    await refreshSyncCount();
   };
 
   const handleLogout = async () => {
@@ -83,11 +130,22 @@ export function App() {
         <Route
           element={
             profile ? (
-              <AppShell
-                profile={profile}
-                onToggleHardwareMode={handleToggleHardwareMode}
-                onLogout={handleLogout}
-              />
+              <>
+                <AppShell
+                  profile={profile}
+                  aiStatus={aiStatus}
+                  online={online}
+                  pendingSyncCount={pendingSyncCount}
+                  onSyncNow={handleSyncNow}
+                  onOpenTriage={() => setTriageOpen(true)}
+                  onToggleHardwareMode={handleToggleHardwareMode}
+                  onLogout={handleLogout}
+                />
+                <TriageAssistantModal
+                  open={triageOpen}
+                  onClose={() => setTriageOpen(false)}
+                />
+              </>
             ) : (
               <Navigate to="/login" replace />
             )

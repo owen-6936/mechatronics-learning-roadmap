@@ -11,10 +11,12 @@ import {
   Zap,
 } from "lucide-react";
 import {
+  ApiError,
   reviewsApi,
   type ReviewQueueResponse,
   type WarmupItem,
 } from "../api/client";
+import { enqueueSyncEvent } from "../offline/syncManager";
 
 interface RevisionHubPageProps {
   onProfileUpdated: (next: Profile) => void;
@@ -54,10 +56,30 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
     void loadAll();
   }, []);
 
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
+
   const handleRate = async (nodeId: string, rating: 1 | 2 | 3 | 4) => {
-    await reviewsApi.submitReview(nodeId, rating);
-    await refreshProfile();
-    await loadAll();
+    setOfflineNotice(null);
+    try {
+      await reviewsApi.submitReview(nodeId, rating);
+      await refreshProfile();
+      await loadAll();
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
+        await enqueueSyncEvent({
+          clientEventId: crypto.randomUUID(),
+          type: "review_submission",
+          nodeId,
+          rating,
+          occurredAt: new Date().toISOString(),
+        });
+        setOfflineNotice(
+          "Saved FSRS review offline in IndexedDB — will sync when reconnected."
+        );
+      } else {
+        throw err;
+      }
+    }
   };
 
   if (loading || !queue) {
@@ -202,6 +224,12 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
           )}
         </div>
       </div>
+
+      {offlineNotice && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+          {offlineNotice}
+        </div>
+      )}
 
       {queue.debtGate.revisionGateLocked && (
         <div className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-3 text-xs text-rose-200">

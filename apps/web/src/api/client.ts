@@ -8,14 +8,23 @@ import type {
   HardwareReadiness,
   InventoryItem,
   MasterySnapshot,
+  MutatedProblemResponse,
   PhaseDefinition,
   Profile,
   ProfileSettings,
   RetakeLock,
+  SocraticTriageResponse,
+  SyncEvent,
   TestAttempt,
   UserProgress,
 } from "@mechatronics/domain";
 import type { CatalogPart } from "@mechatronics/domain";
+import {
+  cacheCurriculum,
+  cacheProfile,
+  getCachedCurriculum,
+  getCachedProfile,
+} from "../offline/syncManager";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -118,7 +127,19 @@ export const authApi = {
 };
 
 export const profileApi = {
-  getProfile: () => request<Profile>("/api/profile"),
+  getProfile: async () => {
+    try {
+      const profile = await request<Profile>("/api/profile");
+      await cacheProfile(profile);
+      return profile;
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
+        const cached = await getCachedProfile();
+        if (cached) return cached;
+      }
+      throw err;
+    }
+  },
   updateProfile: (patch: {
     displayName?: string;
     targetDreamProjects?: Profile["targetDreamProjects"];
@@ -153,7 +174,19 @@ export const profileApi = {
 };
 
 export const curriculumApi = {
-  getCurriculum: () => request<CurriculumResponse>("/api/curriculum"),
+  getCurriculum: async () => {
+    try {
+      const data = await request<CurriculumResponse>("/api/curriculum");
+      await cacheCurriculum(data);
+      return data;
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
+        const cached = await getCachedCurriculum<CurriculumResponse>();
+        if (cached) return cached;
+      }
+      throw err;
+    }
+  },
   getNodeDetail: (nodeId: string) =>
     request<NodeDetailResponse>(`/api/curriculum/${nodeId}`),
   updateNotes: (nodeId: string, notes: string) =>
@@ -362,6 +395,57 @@ export const logsApi = {
   remove: (logId: string) =>
     request<{ deleted: boolean }>(`/api/logs/${logId}`, {
       method: "DELETE",
+    }),
+};
+
+export interface AIStatusReport {
+  configuredProvider: "local" | "cloud" | "deterministic";
+  activeProvider: "local" | "cloud" | "deterministic";
+  localReachable: boolean;
+  localModel: string | null;
+  cloudConfigured: boolean;
+}
+
+export const aiApi = {
+  getStatus: () => request<AIStatusReport>("/api/ai/status"),
+  feynman: (nodeId: string, explanation: string) =>
+    request<TestOutcomeResponse>(`/api/ai/feynman/${nodeId}`, {
+      method: "POST",
+      body: JSON.stringify({ explanation }),
+    }),
+  triage: (payload: {
+    nodeId?: string;
+    symptom: string;
+    completedChecks: {
+      commonGround: boolean;
+      railVoltage: boolean;
+      continuity: boolean;
+      serialMonitor: boolean;
+    };
+    history?: Array<{ role: "user" | "assistant"; content: string }>;
+  }) =>
+    request<SocraticTriageResponse>("/api/ai/triage", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  mutateProblem: (nodeId: string, seed: string) =>
+    request<MutatedProblemResponse>("/api/ai/mutate-problem", {
+      method: "POST",
+      body: JSON.stringify({ nodeId, seed }),
+    }),
+};
+
+export const syncApi = {
+  batch: (events: SyncEvent[]) =>
+    request<{
+      processed: number;
+      deduplicated: number;
+      errors: Array<{ clientEventId: string; error: string }>;
+      profile: Profile;
+      snapshot: MasterySnapshot;
+    }>("/api/sync/batch", {
+      method: "POST",
+      body: JSON.stringify({ events }),
     }),
 };
 
