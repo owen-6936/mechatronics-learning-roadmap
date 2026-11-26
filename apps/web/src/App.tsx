@@ -8,8 +8,10 @@ import {
   syncApi,
   type AIStatusReport,
 } from "./api/client";
+import { AiCopilotDrawer } from "./components/ai/AiCopilotDrawer";
 import { AppShell } from "./components/layout/AppShell";
 import { TriageAssistantModal } from "./components/triage/TriageAssistantModal";
+import { BenchProvider, type TriageTargetOverride } from "./context/BenchContext";
 import { flushSyncQueue, getPendingSyncCount } from "./offline/syncManager";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EngineeringLogPage } from "./pages/EngineeringLogPage";
@@ -28,6 +30,7 @@ export function App() {
   );
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [triageOpen, setTriageOpen] = useState(false);
+  const [triageTarget, setTriageTarget] = useState<TriageTargetOverride>({});
 
   const refreshSyncCount = async () => {
     setPendingSyncCount(await getPendingSyncCount());
@@ -130,22 +133,34 @@ export function App() {
         <Route
           element={
             profile ? (
-              <>
+              <BenchProvider
+                hardwareMode={profile.settings.hardwareAccessMode}
+                onOpenTriage={(target) => {
+                  setTriageTarget(target ?? {});
+                  setTriageOpen(true);
+                }}
+              >
                 <AppShell
                   profile={profile}
                   aiStatus={aiStatus}
                   online={online}
                   pendingSyncCount={pendingSyncCount}
                   onSyncNow={handleSyncNow}
-                  onOpenTriage={() => setTriageOpen(true)}
+                  onOpenTriage={() => {
+                    setTriageTarget({});
+                    setTriageOpen(true);
+                  }}
                   onToggleHardwareMode={handleToggleHardwareMode}
                   onLogout={handleLogout}
                 />
+                <AiCopilotDrawer aiStatus={aiStatus} online={online} />
                 <TriageAssistantModal
                   open={triageOpen}
                   onClose={() => setTriageOpen(false)}
+                  nodeId={triageTarget.nodeId}
+                  nodeTitle={triageTarget.nodeTitle}
                 />
-              </>
+              </BenchProvider>
             ) : (
               <Navigate to="/login" replace />
             )

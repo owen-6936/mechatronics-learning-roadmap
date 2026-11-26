@@ -1,11 +1,16 @@
 import {
+  CopilotChatResponseSchema,
   FeynmanGradeResponseSchema,
   MutatedProblemResponseSchema,
   SocraticTriageResponseSchema,
   createSeededRng,
   gradeFeynmanDeterministic,
+  type CopilotChatMessage,
+  type CopilotChatResponse,
+  type CopilotContext,
   type FeynmanGradeResponse,
   type FeynmanRubric,
+  type HardwareAccessMode,
   type MutatedProblemResponse,
   type SocraticTriageResponse,
 } from "@mechatronics/domain";
@@ -17,6 +22,43 @@ export interface TriageChecklistState {
   railVoltage: boolean;
   continuity: boolean;
   serialMonitor: boolean;
+}
+
+export interface CopilotRuntimeSnapshot {
+  cmiScore: number;
+  currentClass: string;
+  overdueReviewsCount: number;
+  revisionGateLocked: boolean;
+  hardwareAccessMode: HardwareAccessMode;
+  laggingDomain: string | null;
+  leadingDomain: string | null;
+  activeSprintDomain: string | null;
+  ownedSkuCount: number;
+  recentMistakeTags: string[];
+  activeNode?: {
+    nodeId: string;
+    phase: number;
+    title: string;
+    summary: string;
+    status: string;
+    masteryScore: number;
+    virtualLabCompleted: boolean;
+    hardwareLabVerified: boolean;
+    feynmanPassed: boolean;
+    missingSkus: string[];
+    safetyRules: string[];
+    keyConcepts: string[];
+    jitCppTopics: string[];
+    notesSnippet: string;
+    simulator: string;
+  };
+}
+
+export interface CopilotChatInput {
+  message: string;
+  context: CopilotContext;
+  runtime: CopilotRuntimeSnapshot;
+  history?: CopilotChatMessage[];
 }
 
 export interface AIProvider {
@@ -39,6 +81,7 @@ export interface AIProvider {
     basePrompt: string;
     seed: string;
   }): Promise<MutatedProblemResponse>;
+  copilotChat(input: CopilotChatInput): Promise<CopilotChatResponse>;
 }
 
 const SCENARIO_FRAMES = [
@@ -157,6 +200,250 @@ export class DeterministicFallbackProvider implements AIProvider {
     return {
       scenarioPrompt: `[${frame} — Seed ${input.seed}] ${input.basePrompt}`,
       hint: "Keep units consistent and verify absolute maximum ratings before computing.",
+      provider: "deterministic",
+    };
+  }
+
+  async copilotChat(input: CopilotChatInput): Promise<CopilotChatResponse> {
+    const { message, context, runtime } = input;
+    const q = message.toLowerCase();
+    const n = runtime.activeNode;
+
+    const contextSummary = n
+      ? `Phase ${n.phase} · ${n.title}${context.activeTab ? ` · ${context.activeTab} tab` : ""}`
+      : context.section === "skill_tree"
+        ? `Skill Tree · Quest: ${context.questFilter ?? "all"} · CMI ${runtime.cmiScore.toFixed(1)}%`
+        : context.section === "revision"
+          ? `Revision Hub · ${context.activeTab ?? "fsrs"} · ${runtime.overdueReviewsCount} overdue`
+          : `${context.pageTitle} · CMI ${runtime.cmiScore.toFixed(1)}% · ${runtime.currentClass}`;
+
+    if (context.section === "lesson" && n) {
+      const missingText =
+        n.missingSkus.length > 0
+          ? `Missing BOM SKUs: ${n.missingSkus.join(", ")}. Complete in ${n.simulator.toUpperCase()} Virtual Sandbox (70 pts) until those parts arrive.`
+          : `All required BOM SKUs are owned (Bench Ready). Run your 3-point Pre-Flight checks before powering hardware (up to 100 pts HIL).`;
+
+      if (q.includes("bom") || q.includes("part") || q.includes("hardware") || q.includes("missing")) {
+        return {
+          contextSummary,
+          reply: `${missingText}\n\nMode: ${runtime.hardwareAccessMode === "virtual_only" ? "Virtual Sandbox Only" : "Hybrid Bench"}.`,
+          suggestedPrompts: [
+            "What safety rules apply before power-on?",
+            `Give me a Socratic hint for the ${context.activeTab ?? "concept"} tab`,
+            "What key concepts must my Feynman explanation cover?",
+          ],
+          provider: "deterministic",
+        };
+      }
+
+      if (q.includes("safe") || q.includes("smoke") || q.includes("power") || q.includes("preflight")) {
+        const rules =
+          n.safetyRules.length > 0
+            ? n.safetyRules.map((r, i) => `${i + 1}. ${r}`).join("\n")
+            : "1. Confirm power-off continuity before energizing rails.\n2. Tie ESP32-S3 GND and external PSU GND cleanly.";
+        return {
+          contextSummary,
+          reply: `Pre-Power Safety Checklist for ${n.title}:\n${rules}\n\n${missingText}`,
+          suggestedPrompts: [
+            "Audit my circuit reasoning without spoiling answers",
+            "How do I verify common ground & rail voltage?",
+            "Check my missing BOM parts for this lab",
+          ],
+          provider: "deterministic",
+        };
+      }
+
+      if (context.activeTab === "feynman" || q.includes("feynman")) {
+        const anchors =
+          n.keyConcepts.length > 0 ? n.keyConcepts.join(", ") : n.summary;
+        return {
+          contextSummary,
+          reply: `Feynman Coach for ${n.title}: aim for 2–3 crisp first-principles sentences tying cause → mechanism → failure mode.\n\nRubric concept anchors to explain in your own words:\n• ${anchors}\n\nAvoid listing formulas without stating *why* physically they hold.`,
+          suggestedPrompts: [
+            "Give me one follow-up question to test my understanding",
+            "What safety rule relates to these concepts?",
+            "Summarize the C++ topics linked to this lab",
+          ],
+          provider: "deterministic",
+        };
+      }
+
+      if (
+        context.activeTab === "cpp" ||
+        q.includes("c++") ||
+        q.includes("cpp") ||
+        q.includes("firmware") ||
+        q.includes("isr")
+      ) {
+        const topics =
+          n.jitCppTopics.length > 0
+            ? n.jitCppTopics.join(", ")
+            : "uint32_t timing, non-blocking state machines, IRAM_ATTR safety";
+        const tagsNote =
+          runtime.recentMistakeTags.length > 0
+            ? `\nWatch for recent mistake tags: ${runtime.recentMistakeTags.join(", ")}.`
+            : "";
+        return {
+          contextSummary,
+          reply: `Firmware & C++ Focus for ${n.title} (${context.activeTab ?? "cpp"} tab):\n• Key topics: ${topics}\n• Check integer overflow, ISR \`volatile\` qualifiers, and avoid blocking \`delay()\` inside critical loops.${tagsNote}`,
+          suggestedPrompts: [
+            "Explain the JIT C++ rules for this module",
+            "How does this firmware interact with the physical circuit?",
+            "Help me prep my Feynman check next",
+          ],
+          provider: "deterministic",
+        };
+      }
+
+      if (
+        context.activeTab === "schematic" ||
+        q.includes("schematic") ||
+        q.includes("hint") ||
+        q.includes("stuck") ||
+        q.includes("audit")
+      ) {
+        const rules =
+          n.safetyRules.length > 0
+            ? n.safetyRules[0]
+            : "Verify every loop returns to common ground without un-limited current paths.";
+        const concepts =
+          n.keyConcepts.slice(0, 3).join(", ") || "Ohm's Law & Safe Probing";
+        return {
+          contextSummary,
+          reply: `Socratic Hint (${n.title} · ${context.activeTab ?? "lesson"}):\nTrace energy flow from source → control element → load → ground return.\n• Core concepts in play: ${concepts}\n• Primary hazard check: ${rules}\n\nWhich node in the circuit lacks current limiting, clamping, or a low-impedance return path?`,
+          suggestedPrompts: [
+            "What safety rules apply before power-on?",
+            "Check my missing BOM parts for this lab",
+            "Help me structure my Feynman explanation",
+          ],
+          provider: "deterministic",
+        };
+      }
+
+      const nextSteps: string[] = [];
+      if (!n.virtualLabCompleted) nextSteps.push(`Complete ${n.simulator.toUpperCase()} virtual lab`);
+      if (n.missingSkus.length === 0 && !n.hardwareLabVerified) nextSteps.push("Submit HIL bench proof");
+      if (!n.feynmanPassed) nextSteps.push("Pass Feynman Mastery Check");
+      return {
+        contextSummary,
+        reply: `${n.title} (Status: ${n.status}, Mastery: ${n.masteryScore.toFixed(0)}%)\n${n.summary}\n\nNext remaining milestones: ${nextSteps.length > 0 ? nextSteps.join(" → ") : "All milestones mastered!"}.\n${missingText}`,
+        suggestedPrompts: [
+          `Give me a Socratic hint for ${context.activeTab ?? "concept"}`,
+          "What safety rules apply before power-on?",
+          "Check my missing BOM parts for this lab",
+        ],
+        provider: "deterministic",
+      };
+    }
+
+    if (context.section === "revision") {
+      const gateMsg = runtime.revisionGateLocked
+        ? `Revision Debt Gate is LOCKED (${runtime.overdueReviewsCount} overdue items). Clear overdue FSRS cards down to restore forward unlocks.`
+        : `${runtime.overdueReviewsCount} FSRS review(s) currently due (60/40 Debt Gate clear).`;
+      const tagsMsg =
+        runtime.recentMistakeTags.length > 0
+          ? `Recent weak mistake tags: ${runtime.recentMistakeTags.join(", ")}.`
+          : "No recent failed mistake tags recorded.";
+      return {
+        contextSummary,
+        reply: `${gateMsg}\n\nActive Tab: ${context.activeTab ?? "fsrs"}. ${tagsMsg}\n\nTip: Rate \`Again (1)\` honestly on forgotten hardware safety limits, \`Good (3)\` when you derive the answer without peeking.`,
+        suggestedPrompts: [
+          "Explain how FSRS stability & Debt Gate work",
+          "What should I review after clearing this queue?",
+          "Show me my bench priorities on Dashboard",
+        ],
+        suggestedRoute: runtime.overdueReviewsCount === 0 ? "/" : undefined,
+        provider: "deterministic",
+      };
+    }
+
+    if (context.section === "skill_tree") {
+      const quest = context.questFilter && context.questFilter !== "all" ? context.questFilter : "All Quests";
+      const sprintMsg = runtime.activeSprintDomain
+        ? `Focused Sprint active on ${runtime.activeSprintDomain} (Decay Shield protecting other pillars).`
+        : runtime.laggingDomain
+          ? `${runtime.laggingDomain} trails ${runtime.leadingDomain} — prioritize green Bench Ready or sprint-tagged nodes.`
+          : "All competency pillars are balanced.";
+      return {
+        contextSummary,
+        reply: `Skill Tree Context (${quest} · ${runtime.hardwareAccessMode === "virtual_only" ? "Virtual Sandbox" : "Hybrid Bench"}):\n${sprintMsg}\n\nClick any cyan \`available\` node to enter its lab workspace; switch to Phase List view on mobile for quick phase jumping.`,
+        suggestedPrompts: [
+          "What can I finish in Virtual Sandbox today?",
+          "How does Virtual (70%) vs HIL (100%) work?",
+          "Build my 30-minute study plan",
+        ],
+        suggestedRoute: "/",
+        provider: "deterministic",
+      };
+    }
+
+    if (context.section === "inventory") {
+      return {
+        contextSummary,
+        reply: `Bench Inventory Context (${runtime.ownedSkuCount} SKU(s) owned · Mode: ${runtime.hardwareAccessMode}):\nMarking physical parts owned unlocks **Bench Ready** status and full **100%** HIL mastery credit.\n\nIf a part hasn't arrived yet, keep **No Hardware Today** enabled so labs route cleanly through Wokwi/Falstad/KiCad for **70%** virtual credit.`,
+        suggestedPrompts: [
+          "Which Phase 0–1 parts unlock the most nodes?",
+          "How does Virtual (70%) vs HIL (100%) work?",
+          "Take me to the Skill Tree",
+        ],
+        suggestedRoute: "/tree",
+        provider: "deterministic",
+      };
+    }
+
+    if (context.section === "log") {
+      const tagsMsg =
+        runtime.recentMistakeTags.length > 0
+          ? `Consider tagging postmortems for: ${runtime.recentMistakeTags.join(", ")}.`
+          : "Log multimeter voltages, MOSFET temperatures, and pinout gotchas for future troubleshooting.";
+      return {
+        contextSummary,
+        reply: `Engineering Build Log Context:\nStrong bench entries pair **Measured Rail Voltage (V)**, **Load Current (A)**, **Peak Temp (°C)**, and a clear root-cause tag (\`bench_proof\` or \`postmortem\`).\n\n${tagsMsg}`,
+        suggestedPrompts: [
+          "What measurements make a strong HIL bench proof?",
+          "Open Revision Hub to drill recent mistakes",
+          "Check active modules on Dashboard",
+        ],
+        suggestedRoute: "/reviews",
+        provider: "deterministic",
+      };
+    }
+
+    // Dashboard / general bench coaching
+    const planParts: string[] = [];
+    if (runtime.overdueReviewsCount > 0) {
+      planParts.push(
+        `1. Clear ${runtime.overdueReviewsCount} overdue FSRS card(s) in Revision Hub (5 min${runtime.revisionGateLocked ? " — required to unlock 60/40 Debt Gate" : ""}).`
+      );
+    } else {
+      planParts.push("1. FSRS queue clear — start directly with a 5-min Weakness Warmup or new module.");
+    }
+    if (runtime.laggingDomain) {
+      planParts.push(
+        `2. Target lagging pillar **${runtime.laggingDomain}** (trailing ${runtime.leadingDomain ?? "leader"}) via a 7-day Focused Sprint or Phase lab (20 min).`
+      );
+    } else {
+      planParts.push("2. Advance your next unlocked Skill Tree node in Virtual Sandbox or Physical Bench (20 min).");
+    }
+    if (runtime.recentMistakeTags.length > 0) {
+      planParts.push(
+        `3. Finish with a 5-min postmortem note addressing recent mistake tags: ${runtime.recentMistakeTags.join(", ")}.`
+      );
+    } else {
+      planParts.push("3. Log key measurements or a 2-sentence Feynman takeaway before locking the bench (5 min).");
+    }
+
+    return {
+      contextSummary,
+      reply: `30-Minute Bench Plan (${runtime.currentClass} · CMI ${runtime.cmiScore.toFixed(1)}%):\n${planParts.join("\n")}`,
+      suggestedPrompts: [
+        runtime.overdueReviewsCount > 0
+          ? "Go to Revision Hub"
+          : "Which node should I start next?",
+        "How do I close my lagging pillar?",
+        "Explain Virtual Sandbox vs HIL scoring",
+      ],
+      suggestedRoute: runtime.overdueReviewsCount > 0 ? "/reviews" : "/tree",
       provider: "deterministic",
     };
   }
@@ -336,6 +623,29 @@ export class OpenAICompatibleAIProvider implements AIProvider {
     );
     return { ...res, provider: this.name };
   }
+
+  async copilotChat(input: CopilotChatInput): Promise<CopilotChatResponse> {
+    const res = await this.structuredChat(
+      "copilot_chat",
+      {
+        type: "object",
+        additionalProperties: false,
+        required: ["reply", "contextSummary", "suggestedPrompts"],
+        properties: {
+          reply: { type: "string" },
+          contextSummary: { type: "string" },
+          suggestedPrompts: {
+            type: "array",
+            items: { type: "string" },
+          },
+        },
+      },
+      CopilotChatResponseSchema,
+      "You are the context-aware ESP32-S3 Mechatronics Bench Copilot. Tailor every answer strictly to the supplied app location (context), active curriculum node/tab, and live mastery telemetry (runtime). Be concise, Socratic (never hand out raw exam answers or spoil schematics), and safety-first (Power -> Ground -> Signal -> Firmware). Provide 2-3 sharp follow-up prompts matching what the user should ask next in this exact view.",
+      `Location Context: ${JSON.stringify(input.context)}\nLive Runtime State: ${JSON.stringify(input.runtime)}\nRecent Conversation: ${JSON.stringify((input.history ?? []).slice(-6))}\nUser Message: ${input.message}`
+    );
+    return { ...res, provider: this.name };
+  }
 }
 
 export interface AIStatusReport {
@@ -434,6 +744,17 @@ export class ResilientAIProvider {
       }
     }
     return this.deterministic.mutateProblem(input);
+  }
+
+  async copilotChat(input: CopilotChatInput): Promise<CopilotChatResponse> {
+    for (const provider of this.getChain()) {
+      try {
+        return await provider.copilotChat(input);
+      } catch {
+        continue;
+      }
+    }
+    return this.deterministic.copilotChat(input);
   }
 }
 

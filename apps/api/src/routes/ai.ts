@@ -1,9 +1,16 @@
+import {
+  CopilotChatRequestSchema,
+  evaluateNodeHardwareReadiness,
+} from "@mechatronics/domain";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "mongodb";
 import { z } from "zod";
 import { requireAuth } from "../auth/authPlugin.js";
 import { getCollections } from "../db/mongo.js";
-import type { ResilientAIProvider } from "../services/aiProvider.js";
+import type {
+  CopilotRuntimeSnapshot,
+  ResilientAIProvider,
+} from "../services/aiProvider.js";
 import { recordTestOutcome } from "../services/testEngineService.js";
 
 const FeynmanBodySchema = z.object({
@@ -126,6 +133,86 @@ export async function registerAiRoutes(
       });
 
       return reply.send(mutated);
+    }
+  );
+
+  app.post(
+    "/api/ai/chat",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const body = CopilotChatRequestSchema.parse(request.body);
+      const profile = await cols.profile.findOne({ _id: "solo_profile" });
+
+      const recentFailures = await cols.testAttempts
+        .find({ passed: false })
+        .sort({ createdAt: -1 })
+        .limit(8)
+        .toArray();
+      const recentMistakeTags = Array.from(
+        new Set(recentFailures.flatMap((a) => a.mistakeTags))
+      ).slice(0, 6);
+
+      const hardwareAccessMode =
+        body.context.hardwareMode ??
+        profile?.settings.hardwareAccessMode ??
+        "hybrid";
+
+      let activeNode: CopilotRuntimeSnapshot["activeNode"];
+      if (body.context.nodeId) {
+        const [node, prog] = await Promise.all([
+          cols.curriculumNodes.findOne({ _id: body.context.nodeId }),
+          cols.userProgress.findOne({ _id: body.context.nodeId }),
+        ]);
+
+        if (node) {
+          const readiness = evaluateNodeHardwareReadiness(
+            node,
+            profile?.inventory ?? [],
+            hardwareAccessMode
+          );
+          activeNode = {
+            nodeId: node._id,
+            phase: node.phase,
+            title: node.title,
+            summary: node.summary,
+            status: prog?.status ?? "locked",
+            masteryScore: prog?.masteryScore ?? 0,
+            virtualLabCompleted: prog?.virtualLabCompleted ?? false,
+            hardwareLabVerified: prog?.hardwareLabVerified ?? false,
+            feynmanPassed: prog?.feynmanPassed ?? false,
+            missingSkus: readiness.missingSkus,
+            safetyRules: node.safetyCriticalRules,
+            keyConcepts: node.feynmanRubric.keyConcepts,
+            jitCppTopics: node.justInTimeCppTopics,
+            notesSnippet: (prog?.notes ?? "").slice(0, 300),
+            simulator: node.resources.virtualLab.simulator,
+          };
+        }
+      }
+
+      const snap = profile?.masterySnapshot;
+      const runtime: CopilotRuntimeSnapshot = {
+        cmiScore: snap?.cmiScore ?? 1,
+        currentClass: snap?.currentClass ?? "Class I: Bench Apprentice",
+        overdueReviewsCount: snap?.overdueReviewsCount ?? 0,
+        revisionGateLocked: snap?.revisionGateLocked ?? false,
+        hardwareAccessMode,
+        laggingDomain: snap?.imbalanceAlert?.laggingDomain ?? null,
+        leadingDomain: snap?.imbalanceAlert?.leadingDomain ?? null,
+        activeSprintDomain: profile?.activeFocusedSprint?.domain ?? null,
+        ownedSkuCount: profile?.inventory.filter((i) => i.quantity > 0).length ?? 0,
+        recentMistakeTags,
+        ...(activeNode ? { activeNode } : {}),
+      };
+
+      const response = await aiProvider.copilotChat({
+        message: body.message,
+        context: body.context,
+        runtime,
+        history: body.history,
+      });
+
+      return reply.send(response);
     }
   );
 }

@@ -77,4 +77,5 @@ All `/api/*` endpoints except `/api/health` and `/api/auth/login` require a vali
 | `POST` | `/api/ai/feynman/:nodeId` | Evaluates 2–3 sentence explanation via `AIProvider` (`local` LM Studio → `cloud` → `deterministic` fallback) with Zod validation. |
 | `POST` | `/api/ai/triage` | Body `{ nodeId?, symptom, completedChecks, history? }`. Runs 4-step Socratic Root-Cause Triage (`ground` → `power` → `signal` → `firmware`). |
 | `POST` | `/api/ai/mutate-problem` | Body `{ nodeId, seed }`. Re-skins engineering scenario while keeping numeric grading deterministic. |
+| `POST` | `/api/ai/chat` | Context-aware AI Bench Copilot (`{ message, context, history? }`). Hydrates live CMI, lagging pillar, active node rubric/safety/missing BOM SKUs, and recent failed `mistakeTags` to return grounded guidance + tailored follow-up prompts. |
 | `POST` | `/api/sync/batch` | Idempotent offline queue processor (`review_submission`, `note_update`, `preflight_complete`) deduplicated by `clientEventId`. |

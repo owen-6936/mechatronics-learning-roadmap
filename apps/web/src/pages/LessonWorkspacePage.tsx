@@ -11,12 +11,14 @@ import {
   Save,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Video,
   Wrench,
 } from "lucide-react";
 import { ApiError, curriculumApi, type NodeDetailResponse } from "../api/client";
 import { AssessmentHub } from "../components/testing/AssessmentHub";
 import { TriageAssistantModal } from "../components/triage/TriageAssistantModal";
+import { useBenchContext } from "../context/BenchContext";
 import { enqueueSyncEvent } from "../offline/syncManager";
 
 interface LessonWorkspacePageProps {
@@ -35,6 +37,7 @@ export function LessonWorkspacePage({
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [preFlightSaving, setPreFlightSaving] = useState(false);
   const [triageOpen, setTriageOpen] = useState(false);
+  const { setContextPatch, openCopilot } = useBenchContext();
 
   const reloadNodeAndProfile = async () => {
     const res = await curriculumApi.getNodeDetail(nodeId);
@@ -67,6 +70,15 @@ export function LessonWorkspacePage({
       active = false;
     };
   }, [nodeId]);
+
+  useEffect(() => {
+    if (!detail) return;
+    setContextPatch({
+      nodeId: detail.node._id,
+      nodeTitle: detail.node.title,
+      hardwareMode: noHardwareToday ? "virtual_only" : "hybrid",
+    });
+  }, [detail, noHardwareToday, setContextPatch]);
 
   if (loading) {
     return (
@@ -162,6 +174,15 @@ export function LessonWorkspacePage({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => openCopilot()}
+            className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>Ask AI about this lab</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setTriageOpen(true)}
             className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
           >
@@ -248,7 +269,7 @@ export function LessonWorkspacePage({
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left 7 cols: Virtual Sandbox OR Physical Bench + Pre-Flight Safety Gate */}
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           {noHardwareToday || !node.requiresPhysicalHardware ? (
             <section className="rounded-2xl border border-indigo-500/40 bg-slate-900/70 p-6">
               <div className="flex items-center justify-between gap-2">
@@ -282,7 +303,7 @@ export function LessonWorkspacePage({
                     title={`${node.title} Virtual Lab`}
                     src={node.resources.virtualLab.templateUrl}
                     sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                    className="h-[420px] w-full border-0"
+                    className="h-[320px] w-full border-0 sm:h-[420px]"
                   />
                 </div>
               ) : (
@@ -411,7 +432,7 @@ export function LessonWorkspacePage({
         </div>
 
         {/* Right 5 cols: Resources, JIT C++, Safety Rules, Feynman Rubric */}
-        <div className="space-y-6 lg:col-span-5">
+        <div className="min-w-0 space-y-6 lg:col-span-5">
           <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-4">
             <h2 className="text-base font-semibold text-white">
               Curated Learning Resources
@@ -474,6 +495,7 @@ export function LessonWorkspacePage({
             progress={progress}
             liveRetrievability={detail.liveRetrievability}
             onUpdated={reloadNodeAndProfile}
+            onTabChange={(activeTab) => setContextPatch({ activeTab })}
           />
 
           <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-3">

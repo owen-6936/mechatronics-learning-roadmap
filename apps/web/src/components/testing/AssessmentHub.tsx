@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { CurriculumNode, UserProgress } from "@mechatronics/domain";
 import {
   AlertTriangle,
@@ -28,6 +28,7 @@ interface AssessmentHubProps {
   progress: UserProgress | null;
   liveRetrievability: number;
   onUpdated: () => Promise<void>;
+  onTabChange?: (tab: AssessmentTab) => void;
 }
 
 type AssessmentTab =
@@ -43,10 +44,17 @@ export function AssessmentHub({
   progress,
   liveRetrievability,
   onUpdated,
+  onTabChange,
 }: AssessmentHubProps) {
   const [session, setSession] = useState<TestSessionResponse | null>(null);
   const [mode, setMode] = useState<"standard" | "hardcore">("standard");
   const [tab, setTab] = useState<AssessmentTab>("concept");
+  const onTabChangeRef = useRef(onTabChange);
+  onTabChangeRef.current = onTabChange;
+
+  useEffect(() => {
+    onTabChangeRef.current?.(tab);
+  }, [tab]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [outcome, setOutcome] = useState<TestOutcomeResponse | null>(null);
@@ -389,7 +397,7 @@ export function AssessmentHub({
       )}
 
       {/* Assessment Tier Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-slate-800 pb-3">
+      <div className="flex gap-1.5 overflow-x-auto border-b border-slate-800 pb-3 sm:flex-wrap">
         {tabs
           .filter((t) => t.show)
           .map((t) => (
@@ -397,7 +405,7 @@ export function AssessmentHub({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 tab === t.id
                   ? "bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/50"
                   : "bg-slate-950 text-slate-400 hover:text-slate-200"
