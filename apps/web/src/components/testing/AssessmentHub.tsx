@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import {
   ApiError,
+  aiApi,
   testsApi,
   type TestOutcomeResponse,
   type TestSessionResponse,
@@ -77,6 +78,7 @@ export function AssessmentHub({
 
   // Feynman state
   const [feynmanText, setFeynmanText] = useState("");
+  const [mutatedScenario, setMutatedScenario] = useState<string | null>(null);
 
   const loadSession = async (nextMode: "standard" | "hardcore") => {
     setLoading(true);
@@ -104,9 +106,23 @@ export function AssessmentHub({
   useEffect(() => {
     setOutcome(null);
     setFeynmanText("");
+    setMutatedScenario(null);
     void loadSession(mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node._id, mode]);
+
+  const handleMutateScenario = async () => {
+    if (!session) return;
+    try {
+      const res = await aiApi.mutateProblem(
+        node._id,
+        `${session.seed}-${Date.now()}`
+      );
+      setMutatedScenario(res.scenarioPrompt);
+    } catch {
+      // Ignore if offline
+    }
+  };
 
   const handleOutcome = async (res: TestOutcomeResponse) => {
     setOutcome(res);
@@ -464,6 +480,11 @@ export function AssessmentHub({
       {/* TAB 1: Concept / Hardcore Drill */}
       {tab === "concept" && (
         <form onSubmit={(e) => void submitConcept(e)} className="space-y-4">
+          {mutatedScenario && (
+            <div className="rounded-xl border border-indigo-500/40 bg-indigo-500/10 p-3 text-xs text-indigo-100">
+              {mutatedScenario}
+            </div>
+          )}
           {session.drillQuestions.map((q, idx) => (
             <div
               key={q.id}
@@ -519,14 +540,24 @@ export function AssessmentHub({
             </div>
           ))}
 
-          <button
-            type="submit"
-            disabled={submitting || session.locked}
-            className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {submitting ? "Grading..." : "Submit Concept Drill"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={submitting || session.locked}
+              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {submitting ? "Grading..." : "Submit Concept Drill"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleMutateScenario()}
+              className="inline-flex items-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Mutate Scenario
+            </button>
+          </div>
         </form>
       )}
 

@@ -75,8 +75,8 @@ pnpm test        # Domain unit tests + MongoDB API integration tests + Web UI te
 | :--- | :--- | :--- | :--- |
 | **M1** | Monorepo, `@mechatronics/domain` (30 nodes, FSRS v6, CMI/Pillars, Penalties, BOM), Fastify API, MongoDB Seed | Complete | `feat/milestone-1-foundation` → `main` (`release/v0.1.0`) |
 | **M2** | `apps/web` (Login, Dashboard + 5-Axis Radar, Skill Tree DAG, Lesson Workspace + Pre-Flight Gate, Inventory), Docs, CI/CD, Deployment configs | Complete | `feat/milestone-2-web-ui-docs-ci` → `main` (`release/v0.2.0`) |
-| **M3** | Isolated Docker `g++` C++ firmware grader, 5-Tier Testing Engine, FSRS Revision Hub, Engineering Log media uploads | Complete (PR Ready) | `feat/milestone-3-testing-revision` (`release/v0.3.0` pending merge) |
-| **M4** | LM Studio local AI (`Nemotron 3 Nano 4B`), Feynman Mode, Socratic Triage, Offline-First PWA IndexedDB sync | Planned | `feat/milestone-4-ai-offline-pwa` |
+| **M3** | Isolated Docker `g++` C++ firmware grader, 5-Tier Testing Engine, FSRS Revision Hub, Engineering Log media uploads | Complete | `feat/milestone-3-testing-revision` → `main` (`release/v0.3.0`) |
+| **M4** | LM Studio local AI (`Nemotron 3 Nano 4B`), Feynman Mode, Socratic Triage, Offline-First PWA IndexedDB sync | Complete (PR Ready) | `feat/milestone-4-ai-offline-pwa` (`release/v0.4.0` pending merge) |
 
 ---
 

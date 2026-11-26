@@ -30,6 +30,7 @@ describe("Milestone 3: 5-Tier Testing, Docker g++ Sandbox, Penalties, FSRS & Eng
       APP_PASSWORD_HASH: hashPassword(testPassword),
       JWT_SECRET: "m3-test-jwt-secret-at-least-32-chars",
       MEDIA_STORAGE_DIR: mediaDir,
+      AI_PROVIDER: "deterministic",
     });
 
     const conn = await connectMongo(env.MONGODB_URI, env.MONGODB_DB_NAME);

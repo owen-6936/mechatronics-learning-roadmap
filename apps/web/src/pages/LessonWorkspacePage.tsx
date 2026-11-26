@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Cpu,
   ExternalLink,
+  LifeBuoy,
   Monitor,
   Save,
   ShieldAlert,
@@ -13,8 +14,10 @@ import {
   Video,
   Wrench,
 } from "lucide-react";
-import { curriculumApi, type NodeDetailResponse } from "../api/client";
+import { ApiError, curriculumApi, type NodeDetailResponse } from "../api/client";
 import { AssessmentHub } from "../components/testing/AssessmentHub";
+import { TriageAssistantModal } from "../components/triage/TriageAssistantModal";
+import { enqueueSyncEvent } from "../offline/syncManager";
 
 interface LessonWorkspacePageProps {
   onProfileRefresh?: () => Promise<void>;
@@ -31,6 +34,7 @@ export function LessonWorkspacePage({
   const [notes, setNotes] = useState("");
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [preFlightSaving, setPreFlightSaving] = useState(false);
+  const [triageOpen, setTriageOpen] = useState(false);
 
   const reloadNodeAndProfile = async () => {
     const res = await curriculumApi.getNodeDetail(nodeId);
@@ -100,6 +104,19 @@ export function LessonWorkspacePage({
     try {
       const res = await curriculumApi.completePreFlight(node._id, checkedIds);
       setDetail((prev) => (prev ? { ...prev, progress: res.progress } : prev));
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
+        await enqueueSyncEvent({
+          clientEventId: crypto.randomUUID(),
+          type: "preflight_complete",
+          nodeId: node._id,
+          checkedIds,
+          occurredAt: new Date().toISOString(),
+        });
+        setSaveMessage("Pre-flight verification queued offline.");
+      } else {
+        throw err;
+      }
     } finally {
       setPreFlightSaving(false);
     }
@@ -107,9 +124,24 @@ export function LessonWorkspacePage({
 
   const handleSaveNotes = async () => {
     setSaveMessage(null);
-    const res = await curriculumApi.updateNotes(node._id, notes);
-    setDetail((prev) => (prev ? { ...prev, progress: res.progress } : prev));
-    setSaveMessage("Engineering notes saved.");
+    try {
+      const res = await curriculumApi.updateNotes(node._id, notes);
+      setDetail((prev) => (prev ? { ...prev, progress: res.progress } : prev));
+      setSaveMessage("Engineering notes saved.");
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
+        await enqueueSyncEvent({
+          clientEventId: crypto.randomUUID(),
+          type: "note_update",
+          nodeId: node._id,
+          notes,
+          occurredAt: new Date().toISOString(),
+        });
+        setSaveMessage("Saved notes offline — will sync when reconnected.");
+      } else {
+        throw err;
+      }
+    }
   };
 
   const isEmbeddableSim =
@@ -127,29 +159,47 @@ export function LessonWorkspacePage({
           Back to Skill Tree
         </Link>
 
-        {/* "No Hardware Today" Toggle */}
-        <button
-          type="button"
-          onClick={() => setNoHardwareToday((v) => !v)}
-          className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-            noHardwareToday
-              ? "border-indigo-400/60 bg-indigo-500/20 text-indigo-200"
-              : "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
-          }`}
-        >
-          {noHardwareToday ? (
-            <>
-              <Monitor className="h-4 w-4" />
-              <span>No Hardware Today: Virtual Sandbox ON</span>
-            </>
-          ) : (
-            <>
-              <Wrench className="h-4 w-4" />
-              <span>Physical Bench Mode (Switch to Virtual)</span>
-            </>
-          )}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTriageOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+          >
+            <LifeBuoy className="h-4 w-4" />
+            <span>My circuit isn&apos;t working</span>
+          </button>
+
+          {/* "No Hardware Today" Toggle */}
+          <button
+            type="button"
+            onClick={() => setNoHardwareToday((v) => !v)}
+            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+              noHardwareToday
+                ? "border-indigo-400/60 bg-indigo-500/20 text-indigo-200"
+                : "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
+            }`}
+          >
+            {noHardwareToday ? (
+              <>
+                <Monitor className="h-4 w-4" />
+                <span>No Hardware Today: Virtual Sandbox ON</span>
+              </>
+            ) : (
+              <>
+                <Wrench className="h-4 w-4" />
+                <span>Physical Bench Mode (Switch to Virtual)</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
+
+      <TriageAssistantModal
+        open={triageOpen}
+        onClose={() => setTriageOpen(false)}
+        nodeId={node._id}
+        nodeTitle={node.title}
+      />
 
       {/* Node Header Card */}
       <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">

@@ -10,12 +10,19 @@ import { registerCurriculumRoutes } from "./routes/curriculum.js";
 import { registerTestRoutes } from "./routes/tests.js";
 import { registerReviewRoutes } from "./routes/reviews.js";
 import { registerLogRoutes } from "./routes/logs.js";
+import { registerAiRoutes } from "./routes/ai.js";
+import { registerSyncRoutes } from "./routes/sync.js";
+import {
+  createResilientAIProvider,
+  type ResilientAIProvider,
+} from "./services/aiProvider.js";
 import { LocalFsMediaStorage } from "./services/mediaStorage.js";
 
 export interface BuildAppOptions {
   env: AppEnv;
   db: Db;
   logger?: boolean;
+  aiProvider?: ResilientAIProvider;
 }
 
 export async function buildApp(
@@ -65,13 +72,16 @@ export async function buildApp(
   });
 
   const mediaStorage = new LocalFsMediaStorage(env.MEDIA_STORAGE_DIR);
+  const aiProvider = options.aiProvider ?? createResilientAIProvider(env);
 
   await registerAuthPlugin(app, env);
   await registerProfileRoutes(app, db);
   await registerCurriculumRoutes(app, db);
-  await registerTestRoutes(app, db, mediaStorage);
+  await registerTestRoutes(app, db, mediaStorage, aiProvider);
   await registerReviewRoutes(app, db);
   await registerLogRoutes(app, db, mediaStorage);
+  await registerAiRoutes(app, db, aiProvider);
+  await registerSyncRoutes(app, db);
 
   return app;
 }

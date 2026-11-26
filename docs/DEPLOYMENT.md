@@ -55,3 +55,20 @@ If you want `apps/api` online even when your laptop is asleep:
 - Deploy `apps/api/Dockerfile` to Fly.io, Render, or Railway with the same `.env` variables above.
 - Set `AI_PROVIDER=cloud` (OpenRouter API key) or `AI_PROVIDER=deterministic` since `localhost:1234` won't be reachable from a cloud container.
 - Note: Docker-in-Docker C++ grading (Milestone 3) requires a VM host with Docker socket access (e.g., a small VPS or Fly Machine), whereas PaaS containers without Docker gracefully fall back to `sandbox_unavailable` / Wokwi verification.
+
+---
+
+## Option D: Local AI Setup (RTX 2050 4GB VRAM + LM Studio)
+
+1. Load a 3B–4B `Q4_K_M` GGUF model (such as **NVIDIA Nemotron 3 Nano 4B**) in LM Studio (~2.2–2.8GB VRAM).
+2. Start the OpenAI-compatible local server:
+   ```bash
+   lms server start --port 1234
+   ```
+3. Confirm `.env` has:
+   ```env
+   AI_PROVIDER=local
+   LM_STUDIO_URL=http://localhost:1234/v1
+   LM_STUDIO_MODEL=nvidia/nemotron-3-nano-4b
+   ```
+4. If LM Studio is stopped or away from your laptop, `ResilientAIProvider` automatically fails over to `CloudOpenAICompatProvider` (if configured) or `DeterministicFallbackProvider` with zero downtime.

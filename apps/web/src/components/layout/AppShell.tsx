@@ -8,22 +8,37 @@ import {
   Flame,
   GitBranch,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Monitor,
   PackageCheck,
+  RefreshCw,
   ShieldAlert,
   Snowflake,
+  Wifi,
+  WifiOff,
   Wrench,
 } from "lucide-react";
+import type { AIStatusReport } from "../../api/client";
 
 interface AppShellProps {
   profile: Profile;
+  aiStatus: AIStatusReport | null;
+  online: boolean;
+  pendingSyncCount: number;
+  onSyncNow: () => Promise<void>;
+  onOpenTriage: () => void;
   onToggleHardwareMode: () => Promise<void>;
   onLogout: () => Promise<void>;
 }
 
 export function AppShell({
   profile,
+  aiStatus,
+  online,
+  pendingSyncCount,
+  onSyncNow,
+  onOpenTriage,
   onToggleHardwareMode,
   onLogout,
 }: AppShellProps) {
@@ -129,6 +144,51 @@ export function AppShell({
                 </>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={onOpenTriage}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/25"
+            >
+              <LifeBuoy className="h-3.5 w-3.5" />
+              <span>Circuit Triage</span>
+            </button>
+
+            <div
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 font-mono text-[11px] text-slate-300"
+              title="AI Provider Status"
+            >
+              <Cpu className="h-3.5 w-3.5 text-cyan-400" />
+              <span>
+                AI:{" "}
+                {aiStatus?.activeProvider === "local"
+                  ? "LM Studio"
+                  : aiStatus?.activeProvider === "cloud"
+                    ? "Cloud"
+                    : "Deterministic"}
+              </span>
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 font-mono text-[11px]">
+              {online ? (
+                <Wifi className="h-3.5 w-3.5 text-emerald-400" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5 text-rose-400" />
+              )}
+              <span className={online ? "text-emerald-300" : "text-rose-300"}>
+                {online ? "Online" : "Offline"}
+              </span>
+              {pendingSyncCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void onSyncNow()}
+                  className="ml-1 inline-flex items-center gap-1 rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/30"
+                >
+                  <RefreshCw className="h-2.5 w-2.5" />
+                  Sync {pendingSyncCount}
+                </button>
+              )}
+            </div>
 
             <button
               type="button"

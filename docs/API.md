@@ -69,7 +69,12 @@ All `/api/*` endpoints except `/api/health` and `/api/auth/login` require a vali
 
 ---
 
-## Planned Endpoints (Milestone 4)
+## Local AI Coaching & Offline Sync (Milestone 4)
 
-- `POST /api/ai/feynman/:nodeId`, `POST /api/ai/triage`, `POST /api/ai/mutate-problem` — LM Studio local AI + deterministic fallback
-- `POST /api/sync/batch` — Idempotent offline IndexedDB queue reconciliation
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/ai/status` | Non-blocking AI health check (`configuredProvider`, `activeProvider`, `localReachable`, `localModel`). |
+| `POST` | `/api/ai/feynman/:nodeId` | Evaluates 2–3 sentence explanation via `AIProvider` (`local` LM Studio → `cloud` → `deterministic` fallback) with Zod validation. |
+| `POST` | `/api/ai/triage` | Body `{ nodeId?, symptom, completedChecks, history? }`. Runs 4-step Socratic Root-Cause Triage (`ground` → `power` → `signal` → `firmware`). |
+| `POST` | `/api/ai/mutate-problem` | Body `{ nodeId, seed }`. Re-skins engineering scenario while keeping numeric grading deterministic. |
+| `POST` | `/api/sync/batch` | Idempotent offline queue processor (`review_submission`, `note_update`, `preflight_complete`) deduplicated by `clientEventId`. |

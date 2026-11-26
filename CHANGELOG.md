@@ -2,7 +2,20 @@
 
 All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are documented in this file.
 
-## [0.3.0] - 2026-11-26 (Milestone 3 — Branch `feat/milestone-3-testing-revision`)
+## [0.4.0] - 2026-11-26 (Milestone 4 — Branch `feat/milestone-4-ai-offline-pwa`)
+
+### Added
+- **Local AI Provider Abstraction (`apps/api/src/services/aiProvider.ts`)**:
+  - `OpenAICompatibleAIProvider` for LM Studio (`http://localhost:1234/v1`) and optional Cloud OpenRouter fallback using `json_schema` structured outputs + strict Zod validation.
+  - `DeterministicFallbackProvider` and `ResilientAIProvider` automatic failover chain powering `/api/ai/status`, `/api/ai/feynman/:nodeId`, `/api/ai/triage`, `/api/ai/mutate-problem`, and `/api/tests/:nodeId/feynman`.
+- **Socratic Triage Assistant & Dynamic Mutation (`apps/web`)**:
+  - `TriageAssistantModal` ("My circuit isn't working") 4-step Common Ground → Rail Voltage → Continuity → Serial Monitor coach.
+  - "Mutate Scenario" button in `AssessmentHub` and live AI / Online-Offline status pills in `AppShell`.
+- **Offline-First PWA & Idempotent Sync**:
+  - Workbox service worker & web manifest via `vite-plugin-pwa`.
+  - IndexedDB cache + outbound mutation queue (`apps/web/src/offline/`) synced idempotently via `POST /api/sync/batch` (`clientEventId` deduplication).
+
+## [0.3.0] - 2026-11-26 (Milestone 3 — `release/v0.3.0`)
 
 ### Added
 - **5-Tier Heavy Skill-Testing Engine (`@mechatronics/domain` & `@mechatronics/api`)**:
