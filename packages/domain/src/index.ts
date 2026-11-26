@@ -12,3 +12,4 @@ export * from "./engines/mastery.js";
 export * from "./engines/sprint.js";
 export * from "./engines/penalties.js";
 export * from "./engines/bom.js";
+export * from "./engines/testing.js";

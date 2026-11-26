@@ -4,9 +4,11 @@ import type { Profile } from "@mechatronics/domain";
 import { authApi, profileApi } from "./api/client";
 import { AppShell } from "./components/layout/AppShell";
 import { DashboardPage } from "./pages/DashboardPage";
+import { EngineeringLogPage } from "./pages/EngineeringLogPage";
 import { InventoryPage } from "./pages/InventoryPage";
 import { LessonWorkspacePage } from "./pages/LessonWorkspacePage";
 import { LoginPage } from "./pages/LoginPage";
+import { RevisionHubPage } from "./pages/RevisionHubPage";
 import { SkillTreePage } from "./pages/SkillTreePage";
 
 export function App() {
@@ -38,6 +40,11 @@ export function App() {
   const handleLogout = async () => {
     await authApi.logout();
     setProfile(null);
+  };
+
+  const refreshProfile = async () => {
+    const prof = await profileApi.getProfile();
+    setProfile(prof);
   };
 
   const handleToggleHardwareMode = async () => {
@@ -96,7 +103,20 @@ export function App() {
             }
           />
           <Route path="/tree" element={<SkillTreePage />} />
-          <Route path="/node/:nodeId" element={<LessonWorkspacePage />} />
+          <Route
+            path="/node/:nodeId"
+            element={<LessonWorkspacePage onProfileRefresh={refreshProfile} />}
+          />
+          <Route
+            path="/reviews"
+            element={
+              <RevisionHubPage
+                onProfileUpdated={setProfile}
+                refreshProfile={refreshProfile}
+              />
+            }
+          />
+          <Route path="/log" element={<EngineeringLogPage />} />
           <Route
             path="/inventory"
             element={

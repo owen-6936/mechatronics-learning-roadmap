@@ -51,6 +51,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build Docker C++ grader sandbox
+        run: docker build -t mechatronics-cpp-grader:latest docker/cpp-grader
+
       - name: Build, typecheck, and test
         run: pnpm build && pnpm typecheck && pnpm test
 

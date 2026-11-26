@@ -14,8 +14,15 @@ import {
   Wrench,
 } from "lucide-react";
 import { curriculumApi, type NodeDetailResponse } from "../api/client";
+import { AssessmentHub } from "../components/testing/AssessmentHub";
 
-export function LessonWorkspacePage() {
+interface LessonWorkspacePageProps {
+  onProfileRefresh?: () => Promise<void>;
+}
+
+export function LessonWorkspacePage({
+  onProfileRefresh,
+}: LessonWorkspacePageProps = {}) {
   const { nodeId = "" } = useParams<{ nodeId: string }>();
   const [detail, setDetail] = useState<NodeDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -24,6 +31,14 @@ export function LessonWorkspacePage() {
   const [notes, setNotes] = useState("");
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [preFlightSaving, setPreFlightSaving] = useState(false);
+
+  const reloadNodeAndProfile = async () => {
+    const res = await curriculumApi.getNodeDetail(nodeId);
+    setDetail(res);
+    if (onProfileRefresh) {
+      await onProfileRefresh();
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -404,9 +419,16 @@ export function LessonWorkspacePage() {
             )}
           </section>
 
+          <AssessmentHub
+            node={node}
+            progress={progress}
+            liveRetrievability={detail.liveRetrievability}
+            onUpdated={reloadNodeAndProfile}
+          />
+
           <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-3">
             <h2 className="text-base font-semibold text-white">
-              Assessments &amp; Feynman Mastery Check
+              Assessment Specifications &amp; Rubric
             </h2>
             {node.tests.map((test) => (
               <div

@@ -2,12 +2,17 @@ import type {
   ActiveFocusedSprint,
   CurriculumNode,
   DomainKey,
+  DrillQuestion,
+  EngineeringLog,
+  FeynmanGradeResponse,
   HardwareReadiness,
   InventoryItem,
   MasterySnapshot,
   PhaseDefinition,
   Profile,
   ProfileSettings,
+  RetakeLock,
+  TestAttempt,
   UserProgress,
 } from "@mechatronics/domain";
 import type { CatalogPart } from "@mechatronics/domain";
@@ -28,7 +33,9 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body !== undefined && !headers.has("Content-Type")) {
+  const isFormData =
+    typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body !== undefined && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -160,3 +167,201 @@ export const curriculumApi = {
       body: JSON.stringify({ checkedIds }),
     }),
 };
+
+export interface TestSessionResponse {
+  nodeId: string;
+  mode: "standard" | "hardcore";
+  seed: string;
+  sessionId: string | null;
+  expiresAt: string | null;
+  locked: boolean;
+  retakeLock: RetakeLock | null;
+  drillQuestions: Array<
+    Omit<DrillQuestion, "expectedOptionId" | "expectedNumber">
+  >;
+  schematicAudit: {
+    nodeId: string;
+    title: string;
+    instructions: string;
+    hotspots: Array<{
+      id: string;
+      label: string;
+      x: number;
+      y: number;
+      description: string;
+    }>;
+  };
+  cppChallenge: {
+    challengeId: string;
+    title: string;
+    prompt: string;
+    starterCode: string;
+  } | null;
+  virtualLab: CurriculumNode["resources"]["virtualLab"];
+  feynmanRubric: {
+    prompt: string;
+    passingScore: number;
+  };
+}
+
+export interface TestOutcomeResponse {
+  score: number;
+  passed: boolean;
+  magicSmokeTriggered?: boolean;
+  mistakeTags: string[];
+  progress: UserProgress;
+  unlockedNodeIds: string[];
+  snapshot: MasterySnapshot;
+  xpDelta: number;
+  feynman?: FeynmanGradeResponse;
+  feedback?: string;
+  sandboxResult?: {
+    available: boolean;
+    compiled: boolean;
+    passed: boolean;
+    score: number;
+    passedTests: number;
+    totalTests: number;
+    mistakeTags: string[];
+    stdout: string;
+    stderr: string;
+  };
+}
+
+export const testsApi = {
+  getSession: (nodeId: string, mode: "standard" | "hardcore" = "standard") =>
+    request<TestSessionResponse>(
+      `/api/tests/${nodeId}/session?mode=${mode}`
+    ),
+  submitConcept: (
+    nodeId: string,
+    payload: {
+      mode: "standard" | "hardcore";
+      seed: string;
+      sessionId?: string | null;
+      answers: Array<{
+        questionId: string;
+        selectedOptionId?: string;
+        numericValue?: number;
+      }>;
+    }
+  ) =>
+    request<TestOutcomeResponse>(`/api/tests/${nodeId}/concept`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  submitSchematic: (nodeId: string, selectedHotspotIds: string[]) =>
+    request<TestOutcomeResponse>(`/api/tests/${nodeId}/schematic`, {
+      method: "POST",
+      body: JSON.stringify({ selectedHotspotIds }),
+    }),
+  submitCpp: (nodeId: string, code: string) =>
+    request<TestOutcomeResponse>(`/api/tests/${nodeId}/cpp`, {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    }),
+  submitVirtualLab: (
+    nodeId: string,
+    payload: {
+      serialOutput?: string;
+      diagramJson?: string;
+      checklistConfirmed?: boolean;
+      summary?: string;
+    }
+  ) =>
+    request<TestOutcomeResponse>(`/api/tests/${nodeId}/virtual-lab`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  submitFeynman: (nodeId: string, explanation: string) =>
+    request<TestOutcomeResponse>(`/api/tests/${nodeId}/feynman`, {
+      method: "POST",
+      body: JSON.stringify({ explanation }),
+    }),
+  submitRemedial: (nodeId: string, tag: string, answerOptionId: string) =>
+    request<{
+      passed: boolean;
+      retakeLock: RetakeLock | null;
+      unlocked: boolean;
+      progress: UserProgress;
+    }>(`/api/tests/${nodeId}/remedial`, {
+      method: "POST",
+      body: JSON.stringify({ tag, answerOptionId }),
+    }),
+  submitHilProof: (nodeId: string, formData: FormData) =>
+    request<TestOutcomeResponse>(`/api/tests/${nodeId}/hil-proof`, {
+      method: "POST",
+      body: formData,
+    }),
+  getAttempts: (nodeId: string) =>
+    request<{ attempts: TestAttempt[] }>(`/api/tests/${nodeId}/attempts`),
+};
+
+export interface ReviewQueueResponse {
+  dueCards: Array<{
+    nodeId: string;
+    phase: number;
+    title: string;
+    retrievability: number;
+    stability: number;
+    reps: number;
+    nextReviewAt: string;
+    prompt: string;
+    referenceSummary: string;
+    safetyCriticalRules: string[];
+  }>;
+  shieldedCount: number;
+  sprintActive: boolean;
+  sprintDomain: DomainKey | null;
+  debtGate: {
+    overdueReviewsCount: number;
+    revisionGateLocked: boolean;
+    lowestCompletedPhaseRetrievability: number | null;
+  };
+}
+
+export interface WarmupItem {
+  nodeId: string;
+  phase: number;
+  title: string;
+  mistakeTags: string[];
+  question: DrillQuestion | null;
+}
+
+export const reviewsApi = {
+  getQueue: () => request<ReviewQueueResponse>("/api/reviews/queue"),
+  submitReview: (nodeId: string, rating: 1 | 2 | 3 | 4) =>
+    request<{
+      snapshot: MasterySnapshot;
+      fsrsCard: UserProgress["fsrsCard"];
+    }>(`/api/reviews/${nodeId}`, {
+      method: "POST",
+      body: JSON.stringify({ rating }),
+    }),
+  getWarmup: () => request<{ items: WarmupItem[] }>("/api/reviews/warmup"),
+  getMixedSignal: () =>
+    request<{ durationMinutes: number; items: WarmupItem[] }>(
+      "/api/reviews/mixed-signal"
+    ),
+};
+
+export const logsApi = {
+  list: (params?: { nodeId?: string; entryType?: string; tag?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.nodeId) q.set("nodeId", params.nodeId);
+    if (params?.entryType) q.set("entryType", params.entryType);
+    if (params?.tag) q.set("tag", params.tag);
+    const suffix = q.toString() ? `?${q.toString()}` : "";
+    return request<{ entries: EngineeringLog[] }>(`/api/logs${suffix}`);
+  },
+  create: (body: FormData | Omit<EngineeringLog, "_id" | "createdAt" | "updatedAt">) =>
+    request<{ entry: EngineeringLog }>("/api/logs", {
+      method: "POST",
+      body: body instanceof FormData ? body : JSON.stringify(body),
+    }),
+  remove: (logId: string) =>
+    request<{ deleted: boolean }>(`/api/logs/${logId}`, {
+      method: "DELETE",
+    }),
+};
+
