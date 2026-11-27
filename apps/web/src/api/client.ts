@@ -418,6 +418,7 @@ export interface AIStatusReport {
   localReachable: boolean;
   localModel: string | null;
   cloudConfigured: boolean;
+  cloudModel?: string | null;
 }
 
 export const aiApi = {

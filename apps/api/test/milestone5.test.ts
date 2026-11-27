@@ -80,6 +80,8 @@ describe("Milestone 5: Context-Aware AI Bench Copilot (/api/ai/chat)", () => {
       AI_PROVIDER: "local",
       LM_STUDIO_URL: "http://localhost:1234/v1",
       LM_STUDIO_MODEL: "nvidia/nemotron-3-nano-4b",
+      CLOUD_AI_API_KEY: "",
+      CLOUD_AI_MODEL: "",
     });
 
     const conn = await connectMongo(env.MONGODB_URI, env.MONGODB_DB_NAME);
@@ -239,5 +241,80 @@ describe("Milestone 5: Context-Aware AI Bench Copilot (/api/ai/chat)", () => {
     expect(revChat.statusCode).toBe(200);
     expect(revChat.json().reply).toContain("missing_flyback_diode");
     expect(revChat.json().reply).toContain("warmup");
+  });
+
+  it("fails over cleanly from offline LM Studio to Cloud AI and parses markdown-fenced JSON", async () => {
+    const cloudEnv = loadEnv({
+      NODE_ENV: "test",
+      MONGODB_URI:
+        process.env.MONGODB_URI ?? "mongodb://localhost:27017/mechatronics_m5_test",
+      MONGODB_DB_NAME: testDbName,
+      APP_PASSWORD_HASH: hashPassword(testPassword),
+      JWT_SECRET: "m5-test-jwt-secret-at-least-32-chars",
+      AI_PROVIDER: "local",
+      LM_STUDIO_URL: "http://localhost:1234/v1",
+      LM_STUDIO_MODEL: "nvidia/nemotron-3-nano-4b",
+      CLOUD_AI_BASE_URL: "https://openrouter.ai/api/v1",
+      CLOUD_AI_API_KEY: "test-openrouter-key",
+      CLOUD_AI_MODEL: "nvidia/nemotron-3.5-super-vl:free",
+    });
+
+    const cloudFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.startsWith("http://localhost:1234")) {
+        throw new Error("ECONNREFUSED localhost:1234");
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content:
+                  "```json\n" +
+                  JSON.stringify({
+                    reply: "Verify your 12V flyback diode cathode faces +12V before PWM testing.",
+                    contextSummary: "Phase 1 · MOSFET Switching · schematic tab",
+                    suggestedPrompts: ["Check gate pulldown value"],
+                  }) +
+                  "\n```",
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    };
+
+    const provider = createResilientAIProvider(cloudEnv, cloudFetch);
+    const status = await provider.getStatus();
+    expect(status.localReachable).toBe(false);
+    expect(status.cloudConfigured).toBe(true);
+    expect(status.activeProvider).toBe("cloud");
+    expect(status.cloudModel).toBe("nvidia/nemotron-3.5-super-vl:free");
+
+    const chat = await provider.copilotChat({
+      message: "Quick check before power on?",
+      context: {
+        route: "/node/node_p1_mosfet_switching",
+        section: "lesson",
+        pageTitle: "Lesson Workspace",
+        nodeId: "node_p1_mosfet_switching",
+        activeTab: "schematic",
+      },
+      runtime: {
+        cmiScore: 10,
+        currentClass: "Class I: Bench Apprentice",
+        overdueReviewsCount: 0,
+        revisionGateLocked: false,
+        hardwareAccessMode: "hybrid",
+        laggingDomain: null,
+        leadingDomain: null,
+        activeSprintDomain: null,
+        ownedSkuCount: 1,
+        recentMistakeTags: [],
+      },
+    });
+    expect(chat.provider).toBe("cloud");
+    expect(chat.reply).toContain("flyback diode");
   });
 });

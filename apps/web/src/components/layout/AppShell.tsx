@@ -120,9 +120,13 @@ export function AppShell({
 
   const aiLabel =
     aiStatus?.activeProvider === "local"
-      ? "LM Studio"
+      ? aiStatus.localModel
+        ? `LM Studio · ${aiStatus.localModel}`
+        : "LM Studio"
       : aiStatus?.activeProvider === "cloud"
-        ? "Cloud AI"
+        ? aiStatus.cloudModel
+          ? `Cloud · ${aiStatus.cloudModel}`
+          : "Cloud AI"
         : "Local Engine";
 
   const renderSidebarContent = (isDrawer: boolean) => (

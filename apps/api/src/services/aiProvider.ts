@@ -485,8 +485,12 @@ export class OpenAICompatibleAIProvider implements AIProvider {
     this.baseUrl = config.baseUrl.replace(/\/$/, "");
     this.model = config.model;
     this.apiKey = config.apiKey;
-    this.timeoutMs = config.timeoutMs ?? 8000;
+    this.timeoutMs = config.timeoutMs ?? (config.name === "cloud" ? 35_000 : 15_000);
     this.fetchImpl = config.fetchImpl ?? fetch;
+  }
+
+  getModelName(): string {
+    return this.model;
   }
 
   async checkHealth(): Promise<{ reachable: boolean; model?: string }> {
@@ -521,6 +525,9 @@ export class OpenAICompatibleAIProvider implements AIProvider {
     };
     if (this.apiKey) {
       headers.Authorization = `Bearer ${this.apiKey}`;
+    }
+    if (this.name === "cloud") {
+      headers["X-Title"] = "ESP32-S3 Mechatronics Mastery";
     }
 
     const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
@@ -557,7 +564,12 @@ export class OpenAICompatibleAIProvider implements AIProvider {
       throw new Error(`AI provider ${this.name} returned empty content`);
     }
 
-    const parsedJson = JSON.parse(rawContent) as unknown;
+    const cleanedJson = rawContent
+      .trim()
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+    const parsedJson = JSON.parse(cleanedJson) as unknown;
     return zodSchema.parse(parsedJson);
   }
 
@@ -655,7 +667,7 @@ export class OpenAICompatibleAIProvider implements AIProvider {
         },
       },
       CopilotChatResponseSchema,
-      "You are the context-aware ESP32-S3 Mechatronics Bench Copilot. Tailor every answer strictly to the supplied app location (context), active curriculum node/tab, and live mastery telemetry (runtime). Be concise, Socratic (never hand out raw exam answers or spoil schematics), and safety-first (Power -> Ground -> Signal -> Firmware). Provide 2-3 sharp follow-up prompts matching what the user should ask next in this exact view.",
+      "You are the context-aware ESP32-S3 Mechatronics Bench Copilot. Tailor every answer strictly to the supplied app location (context), active curriculum node/tab, and live mastery telemetry (runtime). Be concise, Socratic (never hand out raw exam answers or spoil schematics), and safety-first (Power -> Ground -> Signal -> Firmware). Keep `contextSummary` concise (under 75 chars, e.g. 'Phase 1 · MOSFET Switching · schematic tab'). Put 2-3 sharp, context-specific follow-up prompts only in `suggestedPrompts` and do NOT repeat them inside `reply`.",
       `Location Context: ${JSON.stringify(input.context)}\nLive Runtime State: ${JSON.stringify(input.runtime)}\nRecent Conversation: ${JSON.stringify((input.history ?? []).slice(-6))}\nUser Message: ${input.message}`
     );
     return { ...res, provider: this.name };
@@ -668,6 +680,7 @@ export interface AIStatusReport {
   localReachable: boolean;
   localModel: string | null;
   cloudConfigured: boolean;
+  cloudModel?: string | null;
 }
 
 export class ResilientAIProvider {
@@ -710,6 +723,7 @@ export class ResilientAIProvider {
       localReachable: localHealth.reachable,
       localModel: localHealth.model ?? null,
       cloudConfigured,
+      cloudModel: this.cloudProvider?.getModelName() ?? null,
     };
   }
 
@@ -781,6 +795,7 @@ export function createResilientAIProvider(
         name: "local",
         baseUrl: env.LM_STUDIO_URL,
         model: env.LM_STUDIO_MODEL,
+        timeoutMs: 15_000,
         fetchImpl,
       })
     : null;
@@ -792,6 +807,7 @@ export function createResilientAIProvider(
           baseUrl: env.CLOUD_AI_BASE_URL,
           model: env.CLOUD_AI_MODEL,
           apiKey: env.CLOUD_AI_API_KEY,
+          timeoutMs: 35_000,
           fetchImpl,
         })
       : null;

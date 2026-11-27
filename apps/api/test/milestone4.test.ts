@@ -72,6 +72,8 @@ describe("Milestone 4: AIProvider (LM Studio + Zod Fallback), Triage & Idempoten
       AI_PROVIDER: "local",
       LM_STUDIO_URL: "http://localhost:1234/v1",
       LM_STUDIO_MODEL: "nvidia/nemotron-3-nano-4b",
+      CLOUD_AI_API_KEY: "",
+      CLOUD_AI_MODEL: "",
     });
 
     const conn = await connectMongo(env.MONGODB_URI, env.MONGODB_DB_NAME);

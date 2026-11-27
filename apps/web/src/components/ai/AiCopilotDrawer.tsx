@@ -256,7 +256,7 @@ export function AiCopilotDrawer({ aiStatus, online }: AiCopilotDrawerProps) {
         }
       : aiStatus?.activeProvider === "cloud"
         ? {
-            label: "Cloud AI",
+            label: aiStatus.cloudModel ? `Cloud · ${aiStatus.cloudModel}` : "Cloud AI",
             cls: "border-indigo-500/40 bg-indigo-500/15 text-indigo-300",
           }
         : {
