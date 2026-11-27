@@ -22,8 +22,10 @@ services:
         value: https://openrouter.ai/api/v1
       - key: MONGODB_DB_NAME
         value: mechatronics
-      - key: MEDIA_STORAGE_DIR
-        value: /app/uploads
+      - key: MEDIA_STORAGE
+        value: r2
+      - key: R2_KEY_PREFIX
+        value: uploads
       - key: CORS_ORIGIN
         sync: false
       - key: MONGODB_URI
@@ -35,4 +37,12 @@ services:
       - key: CLOUD_AI_API_KEY
         sync: false
       - key: CLOUD_AI_MODEL
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
         sync: false

@@ -6,6 +6,7 @@ import { hashPassword } from "../src/auth/password.js";
 import { loadEnv } from "../src/config/env.js";
 import { connectMongo, ensureIndexes, getCollections } from "../src/db/mongo.js";
 import { seedDatabase } from "../src/db/seed.js";
+import { R2MediaStorage } from "../src/services/mediaStorage.js";
 
 describe("Mechatronics API Integration", () => {
   let client: MongoClient;
@@ -263,6 +264,106 @@ describe("Mechatronics API Integration", () => {
       expect(clearCookie).toContain("Secure");
     } finally {
       await crossApp.close();
+    }
+  });
+
+  it("persists and streams media via Cloudflare R2MediaStorage behind JWT /api/media/:filename", async () => {
+    const bucketObjects = new Map<
+      string,
+      { body: Buffer; contentType: string }
+    >();
+
+    const r2 = new R2MediaStorage({
+      endpoint: "https://example-account.r2.cloudflarestorage.com",
+      bucket: "mechatronics-bench",
+      accessKeyId: "test-key",
+      secretAccessKey: "test-secret",
+      keyPrefix: "bench",
+      client: {
+        async send(command: unknown) {
+          const cmd = command as {
+            constructor?: { name?: string };
+            input?: {
+              Key?: string;
+              Body?: Buffer;
+              ContentType?: string;
+            };
+          };
+          const key = cmd.input?.Key ?? "";
+          if (cmd.constructor?.name === "PutObjectCommand") {
+            bucketObjects.set(key, {
+              body: cmd.input!.Body as Buffer,
+              contentType: cmd.input?.ContentType ?? "application/octet-stream",
+            });
+            return {};
+          }
+          if (cmd.constructor?.name === "GetObjectCommand") {
+            const obj = bucketObjects.get(key);
+            if (!obj) {
+              const err = new Error("NoSuchKey");
+              err.name = "NoSuchKey";
+              throw err;
+            }
+            return {
+              Body: {
+                async transformToByteArray() {
+                  return new Uint8Array(obj.body);
+                },
+              },
+              ContentType: obj.contentType,
+              ContentLength: obj.body.length,
+            };
+          }
+          return {};
+        },
+      },
+    });
+
+    const payload = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const saved = await r2.save(payload, "image/png");
+    expect(saved.url).toMatch(/^\/api\/media\/.+\.png$/);
+    expect(bucketObjects.has(`bench/${saved.filename}`)).toBe(true);
+
+    const r2Env = loadEnv({
+      NODE_ENV: "test",
+      MONGODB_URI:
+        process.env.MONGODB_URI ?? "mongodb://localhost:27017/mechatronics_test",
+      MONGODB_DB_NAME: testDbName,
+      APP_PASSWORD_HASH: hashPassword(testPassword),
+      JWT_SECRET: "r2-test-jwt-secret-at-least-32-chars",
+    });
+
+    const r2App = await buildApp({ env: r2Env, db, mediaStorage: r2 });
+    await r2App.ready();
+    try {
+      const loginRes = await r2App.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        payload: { password: testPassword },
+      });
+      const cookie = (
+        Array.isArray(loginRes.headers["set-cookie"])
+          ? loginRes.headers["set-cookie"][0]
+          : loginRes.headers["set-cookie"]
+      )!.split(";")[0];
+
+      const fetchOk = await r2App.inject({
+        method: "GET",
+        url: saved.url,
+        headers: { cookie },
+      });
+      expect(fetchOk.statusCode).toBe(200);
+      expect(fetchOk.headers["content-type"]).toContain("image/png");
+      expect(Buffer.from(fetchOk.rawPayload)).toEqual(payload);
+
+      const fetchMissing = await r2App.inject({
+        method: "GET",
+        url: "/api/media/does-not-exist.png",
+        headers: { cookie },
+      });
+      expect(fetchMissing.statusCode).toBe(404);
+    } finally {
+      await r2App.close();
     }
   });
 });

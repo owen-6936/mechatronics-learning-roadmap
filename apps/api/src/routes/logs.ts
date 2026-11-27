@@ -1,5 +1,3 @@
-import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
 import type { FastifyInstance } from "fastify";
 import { ObjectId, type Db } from "mongodb";
 import { z } from "zod";
@@ -153,31 +151,16 @@ export async function registerLogRoutes(
     "/api/media/:filename",
     { preHandler: [requireAuth] },
     async (request, reply) => {
-      const safePath = mediaStorage.resolveSafePath(request.params.filename);
-      try {
-        await stat(safePath);
-      } catch {
+      const media = await mediaStorage.read(request.params.filename);
+      if (!media) {
         return reply.code(404).send({ error: "Media file not found" });
       }
 
-      const ext = safePath.split(".").pop()?.toLowerCase();
-      const mime =
-        ext === "png"
-          ? "image/png"
-          : ext === "jpg"
-            ? "image/jpeg"
-            : ext === "webp"
-              ? "image/webp"
-              : ext === "mp4"
-                ? "video/mp4"
-                : ext === "webm"
-                  ? "video/webm"
-                  : ext === "json"
-                    ? "application/json"
-                    : "text/plain";
-
-      reply.type(mime);
-      return reply.send(createReadStream(safePath));
+      reply.type(media.mimeType);
+      if (media.contentLength !== undefined) {
+        reply.header("Content-Length", media.contentLength);
+      }
+      return reply.send(media.stream);
     }
   );
 }

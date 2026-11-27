@@ -13,6 +13,7 @@
     "hash-password": "tsx src/scripts/hashPassword.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1178.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
     "@fastify/jwt": "^10.2.9",

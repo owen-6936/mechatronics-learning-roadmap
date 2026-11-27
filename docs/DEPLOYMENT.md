@@ -39,6 +39,17 @@ push release/vX.Y.Z
 | `CLOUD_AI_BASE_URL` | `https://openrouter.ai/api/v1` |
 | `CLOUD_AI_API_KEY` | Your OpenRouter API key |
 | `CLOUD_AI_MODEL` | `nvidia/nemotron-3.5-super-vl:free` *(or any OpenRouter model)* |
+| `MEDIA_STORAGE` | `r2` *(persists HIL photos/videos/traces across Render redeploys)* |
+| `R2_ENDPOINT` | `https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com` |
+| `R2_BUCKET` | Your Cloudflare R2 bucket name (e.g., `mechatronics-media`) |
+| `R2_ACCESS_KEY_ID` | Cloudflare R2 S3 API Access Key ID |
+| `R2_SECRET_ACCESS_KEY` | Cloudflare R2 S3 API Secret Access Key |
+| `R2_KEY_PREFIX` | `uploads` |
+
+#### Setting up Cloudflare R2 (10 GB/month Free)
+1. In the **Cloudflare Dashboard → R2 Object Storage**, create a private bucket (e.g., `mechatronics-media`). *(Public bucket access is not needed because `apps/api` streams files behind your JWT cookie at `/api/media/:filename`.)*
+2. Click **Manage R2 API Tokens → Create API Token** with **Object Read & Write** permissions scoped to that bucket.
+3. Copy the **S3 API Endpoint** (`https://<ACCOUNT_ID>.r2.cloudflarestorage.com`), **Access Key ID**, and **Secret Access Key** into Render's environment variables above.
 
 ### Step 3: Frontend — Vercel (`apps/web/vercel.json`)
 1. Import your repo in Vercel and set **Root Directory** to `apps/web`.

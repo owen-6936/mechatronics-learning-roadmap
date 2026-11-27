@@ -4,10 +4,12 @@ import dotenv from "dotenv";
 import { z } from "zod";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Load local cwd .env first, then fallback to monorepo root .env without overriding already-set env vars
-dotenv.config();
-dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
-dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
+// Load .env outside test runners so local dev/prod read root .env without leaking Atlas/cloud secrets into Vitest
+if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
+  dotenv.config();
+  dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
+  dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
+}
 
 const EnvSchema = z.object({
   NODE_ENV: z
@@ -34,7 +36,13 @@ const EnvSchema = z.object({
   CLOUD_AI_BASE_URL: z.string().default("https://openrouter.ai/api/v1"),
   CLOUD_AI_API_KEY: z.string().optional().default(""),
   CLOUD_AI_MODEL: z.string().optional().default(""),
+  MEDIA_STORAGE: z.enum(["local", "r2"]).default("local"),
   MEDIA_STORAGE_DIR: z.string().default("./uploads"),
+  R2_ENDPOINT: z.string().optional().default(""),
+  R2_BUCKET: z.string().optional().default(""),
+  R2_ACCESS_KEY_ID: z.string().optional().default(""),
+  R2_SECRET_ACCESS_KEY: z.string().optional().default(""),
+  R2_KEY_PREFIX: z.string().optional().default("uploads"),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

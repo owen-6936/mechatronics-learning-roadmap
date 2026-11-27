@@ -16,13 +16,17 @@ import {
   createResilientAIProvider,
   type ResilientAIProvider,
 } from "./services/aiProvider.js";
-import { LocalFsMediaStorage } from "./services/mediaStorage.js";
+import {
+  createMediaStorage,
+  type MediaStorage,
+} from "./services/mediaStorage.js";
 
 export interface BuildAppOptions {
   env: AppEnv;
   db: Db;
   logger?: boolean;
   aiProvider?: ResilientAIProvider;
+  mediaStorage?: MediaStorage;
 }
 
 export async function buildApp(
@@ -71,7 +75,7 @@ export async function buildApp(
     }
   });
 
-  const mediaStorage = new LocalFsMediaStorage(env.MEDIA_STORAGE_DIR);
+  const mediaStorage = options.mediaStorage ?? createMediaStorage(env);
   const aiProvider = options.aiProvider ?? createResilientAIProvider(env);
 
   await registerAuthPlugin(app, env);
