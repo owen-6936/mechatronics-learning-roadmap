@@ -27,6 +27,7 @@ const EnvSchema = z.object({
     .default("dev-only-mechatronics-jwt-secret-change-in-prod"),
   APP_PASSWORD_HASH: z.string().optional().default(""),
   APP_PASSWORD: z.string().optional().default("dev-mechatronics-pass"),
+  COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
   AI_PROVIDER: z.enum(["local", "cloud", "deterministic"]).default("local"),
   LM_STUDIO_URL: z.string().default("http://localhost:1234/v1"),
   LM_STUDIO_MODEL: z.string().default("nvidia/nemotron-3-nano-4b"),

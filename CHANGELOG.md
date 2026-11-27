@@ -2,6 +2,17 @@
 
 All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Release-Driven CD Pipeline (`.github/workflows/cd.yml` & `render.yaml`)**:
+  - Added Render Docker blueprint (`render.yaml`) with `autoDeploy: false` and `/api/health` checks.
+  - Added CI-gated `cd.yml` deploying `release/v*` branches to Render (`apps/api`) and Vercel (`apps/web`), verifying live health/URL checks, and then promoting `release/vX.Y.Z` → `main` via `--no-ff` + annotated tag `vX.Y.Z`.
+- **Cross-Origin Auth Cookie Support (`COOKIE_SAME_SITE`)**:
+  - Added `COOKIE_SAME_SITE` (`lax` | `strict` | `none`) env config in `apps/api/src/config/env.ts` and `authPlugin.ts` so Vercel ↔ Render HTTPS deployments persist `HttpOnly` JWT cookies cleanly across origins.
+- **Resilient OpenRouter Timeout & Root `.env` Loading**:
+  - Resolved monorepo root `.env` automatically when API commands run inside `apps/api`, raised Cloud AI timeout to `35s`, stripped optional markdown JSON fences, and surfaced `cloudModel` in `/api/ai/status` and Copilot UI.
+
 ## [1.0.0] - 2026-11-26 (Milestone 7 — `release/v1.0.0` Full Spec Completion)
 
 ### Added

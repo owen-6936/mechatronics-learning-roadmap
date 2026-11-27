@@ -1,0 +1,217 @@
+name: CD (Release Deploy & Promote)
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches:
+      - "release/v*"
+  workflow_dispatch:
+    inputs:
+      release_branch:
+        description: "Release branch to deploy (e.g. release/v1.0.0)"
+        required: true
+        type: string
+      merge_to_main:
+        description: "Merge release branch into main and tag after successful deployment"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-release:
+    name: Resolve Release Branch
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      branch: ${{ steps.meta.outputs.branch }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Extract and validate release branch
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            BRANCH="${{ inputs.release_branch }}"
+          else
+            BRANCH="${{ github.event.workflow_run.head_branch }}"
+          fi
+
+          case "$BRANCH" in
+            release/v*)
+              ;;
+            *)
+              echo "Refusing to run CD on non-release branch: $BRANCH"
+              exit 1
+              ;;
+          esac
+
+          TAG="${BRANCH#release/}"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Resolved release branch '$BRANCH' -> tag '$TAG'"
+
+  deploy-backend-render:
+    name: Deploy Backend to Render
+    needs: resolve-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger & verify Render deploy for release branch
+        env:
+          BRANCH: ${{ needs.resolve-release.outputs.branch }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RENDER_API_KEY" ] && [ -n "$RENDER_SERVICE_ID" ]; then
+            echo "Pointing Render service to branch $BRANCH..."
+            curl -fsSL -X PATCH "https://api.render.com/v1/services/$RENDER_SERVICE_ID" \
+              -H "Authorization: Bearer $RENDER_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d "{\"branch\":\"$BRANCH\"}" > /dev/null
+
+            echo "Triggering Render deploy..."
+            DEPLOY_JSON=$(curl -fsSL -X POST "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys" \
+              -H "Authorization: Bearer $RENDER_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{"clearCache":"do_not_clear"}')
+            DEPLOY_ID=$(echo "$DEPLOY_JSON" | jq -r '.id')
+            if [ -z "$DEPLOY_ID" ] || [ "$DEPLOY_ID" = "null" ]; then
+              echo "Failed to parse Render deploy id"
+              exit 1
+            fi
+
+            for i in $(seq 1 40); do
+              STATUS=$(curl -fsSL "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys/$DEPLOY_ID" \
+                -H "Authorization: Bearer $RENDER_API_KEY" | jq -r '.status')
+              echo "Render deploy poll $i/40: status=$STATUS"
+              if [ "$STATUS" = "live" ]; then
+                break
+              fi
+              if [ "$STATUS" = "build_failed" ] || [ "$STATUS" = "update_failed" ] || [ "$STATUS" = "canceled" ] || [ "$STATUS" = "deactivated" ]; then
+                echo "Render deploy failed with status=$STATUS"
+                exit 1
+              fi
+              sleep 15
+            done
+
+            if [ "$STATUS" != "live" ]; then
+              echo "Timed out waiting for Render deploy to go live"
+              exit 1
+            fi
+          elif [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "Triggering Render Deploy Hook..."
+            curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+          else
+            echo "Missing Render credentials: set (RENDER_API_KEY + RENDER_SERVICE_ID) or RENDER_DEPLOY_HOOK_URL"
+            exit 1
+          fi
+
+      - name: Verify Render /api/health endpoint
+        if: vars.API_HEALTH_URL != ''
+        env:
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            if BODY=$(curl -fsSL "$API_HEALTH_URL" 2>/dev/null) && echo "$BODY" | grep -q '"ok":true'; then
+              echo "Backend health check passed: $BODY"
+              exit 0
+            fi
+            echo "Waiting for backend health check ($i/30)..."
+            sleep 10
+          done
+          echo "Backend health check failed at $API_HEALTH_URL"
+          exit 1
+
+  deploy-frontend-vercel:
+    name: Deploy Frontend to Vercel
+    needs: [resolve-release, deploy-backend-render]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact release branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve-release.outputs.branch }}
+
+      - name: Deploy via Vercel CLI (prebuilt release commit)
+        if: secrets.VERCEL_TOKEN != '' && secrets.VERCEL_ORG_ID != '' && secrets.VERCEL_PROJECT_ID != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          npm i -g vercel@latest
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+      - name: Deploy via Vercel Deploy Hook (fallback)
+        if: (secrets.VERCEL_TOKEN == '' || secrets.VERCEL_ORG_ID == '' || secrets.VERCEL_PROJECT_ID == '') && secrets.VERCEL_DEPLOY_HOOK_URL != ''
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -X POST "$VERCEL_DEPLOY_HOOK_URL" > /dev/null
+
+      - name: Fail if no Vercel deploy secret is configured
+        if: (secrets.VERCEL_TOKEN == '' || secrets.VERCEL_ORG_ID == '' || secrets.VERCEL_PROJECT_ID == '') && secrets.VERCEL_DEPLOY_HOOK_URL == ''
+        run: |
+          echo "Missing Vercel credentials: set (VERCEL_TOKEN + VERCEL_ORG_ID + VERCEL_PROJECT_ID) or VERCEL_DEPLOY_HOOK_URL"
+          exit 1
+
+      - name: Verify Vercel frontend responds
+        if: vars.WEB_URL != ''
+        env:
+          WEB_URL: ${{ vars.WEB_URL }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 12); do
+            if curl -fsSI "$WEB_URL" > /dev/null 2>&1; then
+              echo "Frontend check passed at $WEB_URL"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Frontend check failed at $WEB_URL"
+          exit 1
+
+  promote-release-to-main:
+    name: Promote Release to main & Tag
+    needs: [resolve-release, deploy-backend-render, deploy-frontend-vercel]
+    if: (github.event_name == 'workflow_dispatch' && inputs.merge_to_main) || github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge verified release branch into main and push tag
+        env:
+          BRANCH: ${{ needs.resolve-release.outputs.branch }}
+          TAG: ${{ needs.resolve-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin "$BRANCH"
+          git merge --no-ff "origin/$BRANCH" -m "Promote $BRANCH to main after verified production deploy"
+          git push origin main
+
+          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q "$TAG"; then
+            echo "Tag $TAG already exists on origin."
+          else
+            git tag -a "$TAG" main -m "Release $TAG (verified on Render & Vercel)"
+            git push origin "$TAG"
+          fi

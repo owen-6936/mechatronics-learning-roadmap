@@ -47,10 +47,13 @@ export async function registerAuthPlugin(
       { expiresIn: "30d" }
     );
 
+    const cookieSecure =
+      env.NODE_ENV === "production" || env.COOKIE_SAME_SITE === "none";
+
     reply.setCookie(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
-      sameSite: "lax",
-      secure: env.NODE_ENV === "production",
+      sameSite: env.COOKIE_SAME_SITE,
+      secure: cookieSecure,
       path: "/",
       maxAge: 30 * 24 * 60 * 60,
     });
@@ -59,7 +62,13 @@ export async function registerAuthPlugin(
   });
 
   app.post("/api/auth/logout", async (_request, reply) => {
-    reply.clearCookie(SESSION_COOKIE_NAME, { path: "/" });
+    const cookieSecure =
+      env.NODE_ENV === "production" || env.COOKIE_SAME_SITE === "none";
+    reply.clearCookie(SESSION_COOKIE_NAME, {
+      path: "/",
+      sameSite: env.COOKIE_SAME_SITE,
+      secure: cookieSecure,
+    });
     return reply.send({ authenticated: false });
   });
 

@@ -226,4 +226,43 @@ describe("Mechatronics API Integration", () => {
     expect(logoutRes.statusCode).toBe(200);
     expect(logoutRes.json()).toEqual({ authenticated: false });
   });
+
+  it("emits SameSite=None; Secure cookies when COOKIE_SAME_SITE=none for cross-origin Vercel/Render deploys", async () => {
+    const crossSiteEnv = loadEnv({
+      NODE_ENV: "production",
+      MONGODB_URI:
+        process.env.MONGODB_URI ?? "mongodb://localhost:27017/mechatronics_test",
+      MONGODB_DB_NAME: testDbName,
+      APP_PASSWORD_HASH: hashPassword(testPassword),
+      JWT_SECRET: "cross-site-jwt-secret-at-least-32-chars",
+      COOKIE_SAME_SITE: "none",
+    });
+
+    const crossApp = await buildApp({ env: crossSiteEnv, db });
+    await crossApp.ready();
+    try {
+      const loginRes = await crossApp.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        payload: { password: testPassword },
+      });
+      expect(loginRes.statusCode).toBe(200);
+      const rawCookie = loginRes.headers["set-cookie"];
+      const setCookie = Array.isArray(rawCookie) ? rawCookie[0] : rawCookie;
+      expect(setCookie).toContain("SameSite=None");
+      expect(setCookie).toContain("Secure");
+      expect(setCookie).toContain("HttpOnly");
+
+      const logoutRes = await crossApp.inject({
+        method: "POST",
+        url: "/api/auth/logout",
+      });
+      const rawClear = logoutRes.headers["set-cookie"];
+      const clearCookie = Array.isArray(rawClear) ? rawClear[0] : rawClear;
+      expect(clearCookie).toContain("SameSite=None");
+      expect(clearCookie).toContain("Secure");
+    } finally {
+      await crossApp.close();
+    }
+  });
 });

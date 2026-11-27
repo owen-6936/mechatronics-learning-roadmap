@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: mechatronics-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    plan: free
+    autoDeploy: false
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "4000"
+      - key: COOKIE_SAME_SITE
+        value: none
+      - key: AI_PROVIDER
+        value: cloud
+      - key: CLOUD_AI_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: MONGODB_DB_NAME
+        value: mechatronics
+      - key: MEDIA_STORAGE_DIR
+        value: /app/uploads
+      - key: CORS_ORIGIN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: APP_PASSWORD_HASH
+        sync: false
+      - key: CLOUD_AI_API_KEY
+        sync: false
+      - key: CLOUD_AI_MODEL
+        sync: false

@@ -14,35 +14,30 @@ This repository follows a **feature-branch → Pull Request → `main` → `rele
 | `release/vX.Y.Z` | Stabilized release snapshots (e.g., `release/v0.1.0`, `release/v0.2.0`) | Tagged `vX.Y.Z` |
 
 ### Milestone Branches
-1. `feat/milestone-1-foundation` → Merged into `main` (`release/v0.1.0`)
-2. `feat/milestone-2-web-ui-docs-ci` → Open PR into `main` → Cut `release/v0.2.0`
-3. `feat/milestone-3-testing-revision` → Future Milestone 3 PR
-4. `feat/milestone-4-ai-offline-pwa` → Future Milestone 4 PR
+All 7 spec milestones (`feat/milestone-1-*` through `feat/milestone-7-*`) are merged into `main` via `--no-ff` merges with stabilized `release/v0.1.0` through `release/v1.0.0` snapshots.
 
 ---
 
-## 2. Connecting to GitHub & Merging a Milestone via PR
+## 2. Connecting to GitHub & Release-Driven Promotion
 
-Once you create an empty repository on GitHub:
+Once you create an empty repository on GitHub and configure Render + Vercel secrets (see [`DEPLOYMENT.md`](DEPLOYMENT.md)):
 
 ```bash
 git remote add origin https://github.com/<your-username>/mechatronics-learning-roadmap.git
 git push -u origin main
-git push -u origin release/v0.1.0
-git push -u origin feat/milestone-2-web-ui-docs-ci
+git push -u origin release/v1.0.0
 ```
 
-Then open a Pull Request from `feat/milestone-2-web-ui-docs-ci` → `main` using `.github/PULL_REQUEST_TEMPLATE.md`. GitHub Actions (`.github/workflows/ci.yml`) will spin up `mongo:7` and run `pnpm build`, `pnpm typecheck`, `pnpm test`, and `pnpm db:seed`.
+### Release-First Deploy & Promote Flow
+1. Cut or push a release branch `release/vX.Y.Z` (for example `release/v1.0.0` or future `release/v1.1.0`).
+2. **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs automatically on `release/v*` (`pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`, and `pnpm db:seed`).
+3. Once CI succeeds, **CD** ([`.github/workflows/cd.yml`](../.github/workflows/cd.yml)) deploys the release branch:
+   - Deploys `apps/api` to Render and verifies `/api/health`.
+   - Deploys `apps/web` to Vercel and verifies `WEB_URL`.
+   - Only after both deployments succeed does `cd.yml` merge `release/vX.Y.Z` into `main` (`--no-ff`) and push tag `vX.Y.Z`.
+4. Pushing tag `vX.Y.Z` triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml) to publish the GitHub Release notes.
 
-### Cutting a Release After PR Merge
-```bash
-git checkout main
-git pull origin main
-git checkout -b release/v0.2.0
-git tag -a v0.2.0 -m "Release v0.2.0: Milestone 2 Web Bench, Docs, CI & Deploy Configs"
-git push -u origin release/v0.2.0 --tags
-```
-Pushing the `v*.*.*` tag triggers `.github/workflows/release.yml` to verify all tests and publish a GitHub Release with generated release notes.
+*(You can also trigger `cd.yml` manually from GitHub Actions → **Run workflow** for any `release/v*` branch.)*
 
 ---
 
