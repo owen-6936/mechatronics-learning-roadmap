@@ -214,17 +214,47 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          GH_VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
         run: |
           set -euo pipefail
           npm i -g vercel@latest
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+          set -a
+          [ -f .vercel/.env.production.local ] && source .vercel/.env.production.local
+          set +a
+
+          if [ -z "${VITE_API_BASE_URL:-}" ] && [ -n "${GH_VITE_API_BASE_URL:-}" ]; then
+            VITE_API_BASE_URL="$GH_VITE_API_BASE_URL"
+          fi
+          if [ -z "${VITE_API_BASE_URL:-}" ] && [ -n "${API_HEALTH_URL:-}" ]; then
+            VITE_API_BASE_URL="${API_HEALTH_URL%/api/health}"
+          fi
+          VITE_API_BASE_URL="${VITE_API_BASE_URL%/}"
+
+          if [ -z "${VITE_API_BASE_URL:-}" ]; then
+            echo "Missing VITE_API_BASE_URL in Vercel env, vars.VITE_API_BASE_URL, and API_HEALTH_URL fallback."
+            exit 1
+          fi
+
+          export VITE_API_BASE_URL
+          printf 'VITE_API_BASE_URL=%s\n' "$VITE_API_BASE_URL" >> apps/web/.env.production.local
+
           vercel build --prod --token="$VERCEL_TOKEN"
+
+          if ! grep -Fq "$VITE_API_BASE_URL" .vercel/output/static/assets/*.js; then
+            echo "Built bundle does not contain VITE_API_BASE_URL=$VITE_API_BASE_URL; aborting deploy to avoid relative /api 405 errors."
+            exit 1
+          fi
+
           DEPLOY_URL=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
           echo "Vercel production deployment live: $DEPLOY_URL"
           {
             echo "### Vercel Deploy"
             echo "- Mode: Vercel CLI (prebuilt)"
             echo "- Branch: \`$BRANCH\`"
+            echo "- API Base: \`$VITE_API_BASE_URL\`"
             echo "- URL: $DEPLOY_URL"
           } >> "$GITHUB_STEP_SUMMARY"
 
