@@ -83,7 +83,7 @@ export async function registerTestRoutes(
 
   app.get<{
     Params: { nodeId: string };
-    Querystring: { mode?: "standard" | "hardcore" };
+    Querystring: { mode?: "standard" | "hardcore"; seed?: string };
   }>(
     "/api/tests/:nodeId/session",
     { preHandler: [requireAuth] },
@@ -102,8 +102,13 @@ export async function registerTestRoutes(
       }
 
       const locked = isRetakeLocked(progress.retakeLock, now);
+      const customSeed = request.query.seed?.trim();
       const seed =
-        mode === "hardcore" ? randomUUID().slice(0, 8) : "standard-v1";
+        customSeed && customSeed.length <= 48
+          ? customSeed
+          : mode === "hardcore"
+            ? randomUUID().slice(0, 8)
+            : "standard-v1";
       const expiresAt =
         mode === "hardcore"
           ? new Date(now.getTime() + 10 * 60 * 1000).toISOString()

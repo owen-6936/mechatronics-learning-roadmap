@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { CurriculumNode, UserProgress } from "@mechatronics/domain";
+import type {
+  CurriculumNode,
+  TestAttempt,
+  UserProgress,
+} from "@mechatronics/domain";
 import {
   AlertTriangle,
   Brain,
@@ -7,6 +11,7 @@ import {
   Code2,
   Cpu,
   Flame,
+  History,
   Lock,
   MonitorCheck,
   RefreshCw,
@@ -23,15 +28,7 @@ import {
   type TestSessionResponse,
 } from "../../api/client";
 
-interface AssessmentHubProps {
-  node: CurriculumNode;
-  progress: UserProgress | null;
-  liveRetrievability: number;
-  onUpdated: () => Promise<void>;
-  onTabChange?: (tab: AssessmentTab) => void;
-}
-
-type AssessmentTab =
+export type AssessmentTab =
   | "concept"
   | "schematic"
   | "cpp"
@@ -39,31 +36,82 @@ type AssessmentTab =
   | "hil_proof"
   | "feynman";
 
+interface AssessmentHubProps {
+  node: CurriculumNode;
+  progress: UserProgress | null;
+  liveRetrievability: number;
+  onUpdated: () => Promise<void>;
+  onTabChange?: (tab: AssessmentTab) => void;
+  requestedTab?: { tab: AssessmentTab; nonce: number } | null;
+}
+
+type ConceptAnswersMap = Record<
+  string,
+  { selectedOptionId?: string; numericValue?: string }
+>;
+
+function parseSavedConceptAnswers(raw?: string): ConceptAnswersMap | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const map: ConceptAnswersMap = {};
+    for (const item of parsed) {
+      if (item && typeof item.questionId === "string") {
+        map[item.questionId] = {
+          ...(typeof item.selectedOptionId === "string"
+            ? { selectedOptionId: item.selectedOptionId }
+            : {}),
+          ...(typeof item.numericValue === "number"
+            ? { numericValue: String(item.numericValue) }
+            : {}),
+        };
+      }
+    }
+    return map;
+  } catch {
+    return null;
+  }
+}
+
 export function AssessmentHub({
   node,
   progress,
   liveRetrievability,
   onUpdated,
   onTabChange,
+  requestedTab,
 }: AssessmentHubProps) {
   const [session, setSession] = useState<TestSessionResponse | null>(null);
   const [mode, setMode] = useState<"standard" | "hardcore">("standard");
   const [tab, setTab] = useState<AssessmentTab>("concept");
+  const hubRef = useRef<HTMLElement>(null);
+  const outcomeRef = useRef<HTMLDivElement>(null);
   const onTabChangeRef = useRef(onTabChange);
   onTabChangeRef.current = onTabChange;
 
   useEffect(() => {
     onTabChangeRef.current?.(tab);
   }, [tab]);
+
+  useEffect(() => {
+    if (!requestedTab) return;
+    if (requestedTab.tab === "cpp" && !session?.cppChallenge) return;
+    if (requestedTab.tab === "hil_proof" && !node.requiresPhysicalHardware) return;
+    setTab(requestedTab.tab);
+    hubRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [requestedTab, session?.cppChallenge, node.requiresPhysicalHardware]);
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [mutating, setMutating] = useState(false);
   const [outcome, setOutcome] = useState<TestOutcomeResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [attempts, setAttempts] = useState<TestAttempt[]>([]);
+  const [passedSeed, setPassedSeed] = useState<string | null>(null);
 
   // Concept drill state
-  const [answers, setAnswers] = useState<
-    Record<string, { selectedOptionId?: string; numericValue?: string }>
-  >({});
+  const [answers, setAnswers] = useState<ConceptAnswersMap>({});
   const [remedialChoice, setRemedialChoice] = useState("");
   const [remedialFeedback, setRemedialFeedback] = useState<string | null>(null);
 
@@ -94,9 +142,29 @@ export function AssessmentHub({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const s = await testsApi.getSession(node._id, nextMode);
+      const [s, attemptRes] = await Promise.all([
+        testsApi.getSession(node._id, nextMode),
+        testsApi.getAttempts(node._id).catch(() => ({ attempts: [] })),
+      ]);
       setSession(s);
-      setAnswers({});
+      setAttempts(attemptRes.attempts);
+
+      const passingAttempt = attemptRes.attempts.find(
+        (a) =>
+          (a.testType === "concept_drill" || a.testType === "hardcore_exam") &&
+          a.passed &&
+          a.seed === s.seed
+      );
+      if (passingAttempt) {
+        setPassedSeed(s.seed);
+        setAnswers(
+          parseSavedConceptAnswers(passingAttempt.submittedCodeOrAnswer) ?? {}
+        );
+      } else {
+        setPassedSeed(null);
+        setAnswers({});
+      }
+
       setRemedialChoice("");
       setSelectedHotspots([]);
       if (s.cppChallenge) {
@@ -120,28 +188,56 @@ export function AssessmentHub({
     setMutatedScenario(null);
     setRemedialChoice("");
     setRemedialFeedback(null);
+    setPassedSeed(null);
     void loadSession(mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node._id, mode]);
 
+  useEffect(() => {
+    if (outcome) {
+      outcomeRef.current?.scrollIntoView?.({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  }, [outcome]);
+
   const handleMutateScenario = async () => {
     if (!session) return;
+    setMutating(true);
+    setErrorMsg(null);
     try {
-      const res = await aiApi.mutateProblem(
-        node._id,
-        `${session.seed}-${Date.now()}`
+      const nextSeed = `mut-${Date.now().toString(36)}`;
+      const [freshSession, mutationRes, attemptRes] = await Promise.all([
+        testsApi.getSession(node._id, mode, nextSeed),
+        aiApi.mutateProblem(node._id, nextSeed).catch(() => null),
+        testsApi.getAttempts(node._id).catch(() => ({ attempts: attempts })),
+      ]);
+      setSession(freshSession);
+      setAttempts(attemptRes.attempts);
+      setAnswers({});
+      setOutcome(null);
+      setPassedSeed(null);
+      setMutatedScenario(
+        mutationRes?.scenarioPrompt ??
+          `Scenario mutated (${freshSession.seed}): randomized option order and fresh numerical parameters loaded while preserving your previous attempt history.`
       );
-      setMutatedScenario(res.scenarioPrompt);
-    } catch {
-      // Ignore if offline
+    } catch (err) {
+      handleApiFailure(err);
+    } finally {
+      setMutating(false);
     }
   };
 
   const handleOutcome = async (res: TestOutcomeResponse) => {
     setOutcome(res);
     await onUpdated();
-    const fresh = await testsApi.getSession(node._id, mode);
+    const [fresh, attemptRes] = await Promise.all([
+      testsApi.getSession(node._id, mode, session?.seed),
+      testsApi.getAttempts(node._id).catch(() => ({ attempts: [] })),
+    ]);
     setSession(fresh);
+    setAttempts(attemptRes.attempts);
   };
 
   const handleApiFailure = (err: unknown) => {
@@ -176,6 +272,9 @@ export function AssessmentHub({
         ...(session.sessionId ? { sessionId: session.sessionId } : {}),
         answers: payloadAnswers,
       });
+      if (res.passed) {
+        setPassedSeed(session.seed);
+      }
       await handleOutcome(res);
     } catch (err) {
       handleApiFailure(err);
@@ -311,26 +410,56 @@ export function AssessmentHub({
     );
   }
 
-  const tabs: Array<{ id: AssessmentTab; label: string; show: boolean }> = [
-    { id: "concept", label: "Concept / Hardcore", show: true },
-    { id: "schematic", label: "Schematic Audit", show: true },
-    { id: "cpp", label: "C++ Debug", show: Boolean(session.cppChallenge) },
-    { id: "virtual_lab", label: "Virtual Lab Verify", show: true },
-    {
-      id: "hil_proof",
-      label: "Bench Proof (HIL)",
-      show: node.requiresPhysicalHardware,
-    },
-    { id: "feynman", label: "Feynman Check", show: true },
-  ];
-
+  const passingThreshold = node.isGatekeeper ? 85 : 75;
   const examScore = progress?.examDebugScore ?? 0;
   const labScore = progress?.labHilScore ?? 0;
   const fsrsPct = Math.round(liveRetrievability * 100);
   const totalSi = progress?.masteryScore ?? 0;
+  const isCurrentScenarioPassed = Boolean(session && passedSeed === session.seed);
+  const conceptResultMap = new Map(
+    (outcome?.questionResults ?? []).map((r) => [r.questionId, r])
+  );
+
+  const tabs: Array<{
+    id: AssessmentTab;
+    label: string;
+    show: boolean;
+    done?: boolean;
+  }> = [
+    {
+      id: "concept",
+      label: "Concept / Hardcore",
+      show: true,
+      done: examScore >= passingThreshold,
+    },
+    { id: "schematic", label: "Schematic Audit", show: true },
+    { id: "cpp", label: "C++ Debug", show: Boolean(session.cppChallenge) },
+    {
+      id: "virtual_lab",
+      label: "Virtual Lab Verify",
+      show: true,
+      done: Boolean(progress?.virtualLabCompleted),
+    },
+    {
+      id: "hil_proof",
+      label: "Bench Proof (HIL)",
+      show: node.requiresPhysicalHardware,
+      done: Boolean(progress?.hardwareLabVerified),
+    },
+    {
+      id: "feynman",
+      label: "Feynman Check",
+      show: true,
+      done: Boolean(progress?.feynmanPassed),
+    },
+  ];
 
   return (
-    <section className="space-y-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
+    <section
+      ref={hubRef}
+      id="assessment-hub"
+      className="space-y-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-white">
@@ -472,13 +601,19 @@ export function AssessmentHub({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 tab === t.id
                   ? "bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/50"
                   : "bg-slate-950 text-slate-400 hover:text-slate-200"
               }`}
             >
-              {t.label}
+              <span>{t.label}</span>
+              {t.done && (
+                <CheckCircle2
+                  aria-label={`${t.label} completed`}
+                  className="h-3.5 w-3.5 text-emerald-400"
+                />
+              )}
             </button>
           ))}
       </div>
@@ -494,6 +629,7 @@ export function AssessmentHub({
 
       {outcome && (
         <div
+          ref={outcomeRef}
           className={`rounded-xl border p-4 text-xs ${
             outcome.magicSmokeTriggered
               ? "border-rose-500 bg-rose-950/70 text-rose-100"
@@ -560,78 +696,118 @@ export function AssessmentHub({
               {mutatedScenario}
             </div>
           )}
-          {session.drillQuestions.map((q, idx) => (
-            <div
-              key={q.id}
-              className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 text-xs space-y-2.5"
-            >
-              <div className="font-semibold text-slate-100">
-                {idx + 1}. {q.prompt}
-              </div>
-              {q.kind === "mcq" && q.options ? (
-                <div className="space-y-1.5">
-                  {q.options.map((opt) => (
-                    <label
-                      key={opt.id}
-                      className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-800/80 bg-slate-900/60 p-2.5 hover:border-slate-700"
+          {session.drillQuestions.map((q, idx) => {
+            const qResult = conceptResultMap.get(q.id);
+            return (
+              <div
+                key={q.id}
+                className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 text-xs space-y-2.5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2 font-semibold text-slate-100">
+                  <span>
+                    {idx + 1}. {q.prompt}
+                  </span>
+                  {qResult && (
+                    <span
+                      className={`shrink-0 rounded px-2 py-0.5 font-mono text-[10px] ${
+                        qResult.correct
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "bg-amber-500/20 text-amber-300"
+                      }`}
                     >
-                      <input
-                        type="radio"
-                        name={q.id}
-                        value={opt.id}
-                        checked={answers[q.id]?.selectedOptionId === opt.id}
-                        onChange={() =>
-                          setAnswers((prev) => ({
-                            ...prev,
-                            [q.id]: { selectedOptionId: opt.id },
-                          }))
-                        }
-                        className="mt-0.5"
-                      />
-                      <span className="text-slate-200">{opt.label}</span>
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    step="any"
-                    value={answers[q.id]?.numericValue ?? ""}
-                    onChange={(e) =>
-                      setAnswers((prev) => ({
-                        ...prev,
-                        [q.id]: { numericValue: e.target.value },
-                      }))
-                    }
-                    placeholder="Enter calculated value"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white sm:w-48"
-                  />
-                  {q.unit && (
-                    <span className="font-mono text-slate-400">{q.unit}</span>
+                      {qResult.correct ? "Correct" : "Review"}
+                    </span>
                   )}
                 </div>
-              )}
-            </div>
-          ))}
+                {q.kind === "mcq" && q.options ? (
+                  <div className="space-y-1.5">
+                    {q.options.map((opt) => (
+                      <label
+                        key={opt.id}
+                        className={`flex items-start gap-2.5 rounded-lg border p-2.5 ${
+                          isCurrentScenarioPassed
+                            ? "cursor-default border-slate-800/60 bg-slate-900/40"
+                            : "cursor-pointer border-slate-800/80 bg-slate-900/60 hover:border-slate-700"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name={q.id}
+                          value={opt.id}
+                          disabled={isCurrentScenarioPassed}
+                          checked={answers[q.id]?.selectedOptionId === opt.id}
+                          onChange={() =>
+                            setAnswers((prev) => ({
+                              ...prev,
+                              [q.id]: { selectedOptionId: opt.id },
+                            }))
+                          }
+                          className="mt-0.5"
+                        />
+                        <span className="text-slate-200">{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      step="any"
+                      disabled={isCurrentScenarioPassed}
+                      value={answers[q.id]?.numericValue ?? ""}
+                      onChange={(e) =>
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [q.id]: { numericValue: e.target.value },
+                        }))
+                      }
+                      placeholder="Enter calculated value"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white disabled:opacity-60 sm:w-48"
+                    />
+                    {q.unit && (
+                      <span className="font-mono text-slate-400">{q.unit}</span>
+                    )}
+                  </div>
+                )}
+                {qResult && (
+                  <p className="rounded-lg border border-slate-800 bg-slate-900/50 px-2.5 py-1.5 text-[11px] text-slate-300">
+                    {qResult.explanation}
+                  </p>
+                )}
+              </div>
+            );
+          })}
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="submit"
-              disabled={submitting || session.locked}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+              disabled={submitting || session.locked || isCurrentScenarioPassed}
+              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              {submitting ? "Grading..." : "Submit Concept Drill"}
+              {submitting
+                ? "Grading..."
+                : isCurrentScenarioPassed
+                  ? "Passed — Mutate Scenario to Practice Again"
+                  : "Submit Concept Drill"}
             </button>
             <button
               type="button"
+              disabled={mutating || submitting}
               onClick={() => void handleMutateScenario()}
-              className="inline-flex items-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25"
+              className="inline-flex items-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-50"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Mutate Scenario
+              <RefreshCw className={`h-3.5 w-3.5 ${mutating ? "animate-spin" : ""}`} />
+              {mutating ? "Mutating..." : "Mutate Scenario"}
             </button>
+            {isCurrentScenarioPassed && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-emerald-200">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                {outcome?.passed
+                  ? `Passed (${outcome.score}%) · XP ${outcome.xpDelta >= 0 ? `+${outcome.xpDelta}` : outcome.xpDelta}`
+                  : `Scenario Passed (${session.seed})`}
+              </span>
+            )}
           </div>
         </form>
       )}
@@ -937,6 +1113,57 @@ export function AssessmentHub({
             {submitting ? "Evaluating Explanation..." : "Submit Feynman Explanation"}
           </button>
         </form>
+      )}
+
+      {/* Saved Scenario & Attempt History (preserved in MongoDB test_attempts) */}
+      {attempts.length > 0 && (
+        <details className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs">
+          <summary className="flex cursor-pointer items-center justify-between gap-2 font-semibold text-slate-300">
+            <span className="inline-flex items-center gap-1.5">
+              <History className="h-3.5 w-3.5 text-cyan-400" />
+              Saved Scenario &amp; Attempt History ({attempts.length})
+            </span>
+            <span className="font-mono text-[11px] text-slate-400">
+              Latest: {attempts[0].score}% ({attempts[0].passed ? "Passed" : "Review"})
+            </span>
+          </summary>
+          <div className="mt-3 space-y-2">
+            {attempts.slice(0, 8).map((att, idx) => (
+              <div
+                key={`${att.createdAt}_${idx}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-900/60 px-3 py-2"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11px] text-cyan-300">
+                      {att.testType.replace("_", " ")}
+                    </span>
+                    {att.seed && (
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                        seed: {att.seed}
+                      </span>
+                    )}
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                        att.passed
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "bg-amber-500/20 text-amber-300"
+                      }`}
+                    >
+                      {att.score}% · {att.passed ? "Passed" : "Failed"}
+                    </span>
+                  </div>
+                  <p className="truncate text-[11px] text-slate-400">
+                    Saved answer: {att.submittedCodeOrAnswer}
+                  </p>
+                </div>
+                <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                  {new Date(att.createdAt).toLocaleString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
       )}
     </section>
   );
