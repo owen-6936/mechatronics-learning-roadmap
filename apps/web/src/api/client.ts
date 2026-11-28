@@ -302,6 +302,11 @@ export interface TestSessionResponse {
   expiresAt: string | null;
   locked: boolean;
   retakeLock: RetakeLock | null;
+  remedialDrill?: {
+    tag: string;
+    prompt: string;
+    options: Array<{ id: string; label: string }>;
+  } | null;
   drillQuestions: Array<
     Omit<DrillQuestion, "expectedOptionId" | "expectedNumber">
   >;
@@ -407,6 +412,7 @@ export const testsApi = {
   submitRemedial: (nodeId: string, tag: string, answerOptionId: string) =>
     request<{
       passed: boolean;
+      explanation?: string;
       retakeLock: RetakeLock | null;
       unlocked: boolean;
       progress: UserProgress;

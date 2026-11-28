@@ -73,6 +73,14 @@ describe("Milestone 3: 5-Tier Testing, Docker g++ Sandbox, Penalties, FSRS & Eng
     const session = sessionRes.json();
     expect(session.drillQuestions.length).toBeGreaterThanOrEqual(2);
 
+    const shuntQ = session.drillQuestions.find(
+      (q: { id: string; prompt: string }) => q.id === "q_param_shunt_drop"
+    );
+    const shuntMatch = shuntQ?.prompt.match(/(\d+)\s*mΩ.*?([\d.]+)\s*A/);
+    const expectedMv = shuntMatch
+      ? Number((Number(shuntMatch[1]) * Number(shuntMatch[2])).toFixed(1))
+      : undefined;
+
     const conceptRes = await app.inject({
       method: "POST",
       url: "/api/tests/node_p0_multimeter/concept",
@@ -83,6 +91,9 @@ describe("Milestone 3: 5-Tier Testing, Docker g++ Sandbox, Penalties, FSRS & Eng
         answers: [
           { questionId: "q_dmm_10a_short", selectedOptionId: "b" },
           { questionId: "q_dmm_continuity", selectedOptionId: "a" },
+          ...(expectedMv !== undefined
+            ? [{ questionId: "q_param_shunt_drop", numericValue: expectedMv }]
+            : []),
         ],
       },
     });

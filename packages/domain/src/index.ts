@@ -6,6 +6,7 @@ export * from "./schemas/progress.js";
 export * from "./curriculum/partsCatalog.js";
 export * from "./curriculum/phases.js";
 export * from "./curriculum/nodes.js";
+export * from "./curriculum/assessments.js";
 
 export * from "./engines/fsrs.js";
 export * from "./engines/mastery.js";

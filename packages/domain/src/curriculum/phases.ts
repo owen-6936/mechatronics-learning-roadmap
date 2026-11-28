@@ -12,6 +12,7 @@ export const PHASES: PhaseDefinition[] = [
       "Hybrid (Virtual-Ready for schematics & Wokwi; Bench-Required for soldering & multimeter)",
     unlocksSummary: "Unlocks safe bench habits & Wokwi/Falstad sandboxing",
     bossNodeId: "node_p0_boss_sandbox",
+    isOptionalTrack: false,
   },
   {
     phase: 1,
@@ -24,6 +25,7 @@ export const PHASES: PhaseDefinition[] = [
       "Hybrid (Virtual-Ready in Wokwi and Falstad; Bench-Required for Stage 1 MOSFET fan rig)",
     unlocksSummary: "Unlocks Stage 1 of the USB-C PD Power Station",
     bossNodeId: "node_p1_boss_brownout",
+    isOptionalTrack: false,
   },
   {
     phase: 2,
@@ -37,6 +39,7 @@ export const PHASES: PhaseDefinition[] = [
     unlocksSummary:
       "Unlocks Stage 2 of the Power Station + Core Firmware for the AI Agent & Drone",
     bossNodeId: "node_p2_boss_telemetry",
+    isOptionalTrack: false,
   },
   {
     phase: 3,
@@ -50,6 +53,7 @@ export const PHASES: PhaseDefinition[] = [
     unlocksSummary:
       "Unlocks Ventilated Power Station Enclosure + Drone Frame Mechanics",
     bossNodeId: "node_p3_boss_cad_enclosure",
+    isOptionalTrack: false,
   },
   {
     phase: 4,
@@ -63,6 +67,7 @@ export const PHASES: PhaseDefinition[] = [
     unlocksSummary:
       "Unlocks Project B ('Tony Stark' AI Agent Node) + Drone Attitude Estimation",
     bossNodeId: "node_p4_boss_ai_agent",
+    isOptionalTrack: false,
   },
   {
     phase: 5,
@@ -75,6 +80,7 @@ export const PHASES: PhaseDefinition[] = [
       "Hybrid (PID simulation Virtual-Ready; 1-axis balance rig and drone Bench-Required)",
     unlocksSummary: "Unlocks Project C (Custom ESP32-S3 Quadcopter Drone)",
     bossNodeId: "node_p5_boss_drone_flight",
+    isOptionalTrack: false,
   },
   {
     phase: 6,
@@ -88,11 +94,12 @@ export const PHASES: PhaseDefinition[] = [
     unlocksSummary:
       "Unlocks Final Production-Grade Power Station & Custom Flight Controller",
     bossNodeId: "node_p6_boss_carrier_pcb",
+    isOptionalTrack: false,
   },
   {
     phase: 7,
     slug: "embedded-linux-compute",
-    title: "Phase 7 (Mastery): Embedded Linux & Distributed Compute Pooling",
+    title: "Phase 7 (Optional Capstone): Embedded Linux & Distributed Compute Pooling",
     subtitle: "Kernel Interfaces, Mesh & Orchestration",
     goal: "Graduate from microcontrollers to full Linux systems, kernel networking, and distributed compute.",
     targetHoursRange: "~40+ hours",
@@ -101,5 +108,6 @@ export const PHASES: PhaseDefinition[] = [
     unlocksSummary:
       "Unlocks Project D (Distributed Compute-Pooling / Advanced Connectivity Device)",
     bossNodeId: "node_p7_boss_compute_pool",
+    isOptionalTrack: true,
   },
 ];

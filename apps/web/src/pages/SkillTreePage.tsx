@@ -332,8 +332,15 @@ export function SkillTreePage() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="font-mono text-[11px] font-semibold text-cyan-400">
-                      PHASE {phase.phase} · {phase.targetHoursRange}
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold text-cyan-400">
+                      <span>
+                        PHASE {phase.phase} · {phase.targetHoursRange}
+                      </span>
+                      {phase.isOptionalTrack && (
+                        <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 text-[10px] text-violet-200">
+                          Optional Capstone Track
+                        </span>
+                      )}
                     </div>
                     <h2 className="text-sm font-semibold text-white">
                       {phase.subtitle}
@@ -397,8 +404,15 @@ export function SkillTreePage() {
                   }}
                   className="absolute rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-1.5"
                 >
-                  <div className="font-mono text-[11px] font-semibold text-cyan-400">
-                    PHASE {phase.phase} · {phase.targetHoursRange}
+                  <div className="flex items-center justify-between gap-1.5 font-mono text-[11px] font-semibold text-cyan-400">
+                    <span className="truncate">
+                      PHASE {phase.phase} · {phase.targetHoursRange}
+                    </span>
+                    {phase.isOptionalTrack && (
+                      <span className="shrink-0 rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 text-[9px] text-violet-200">
+                        Optional
+                      </span>
+                    )}
                   </div>
                   <div className="truncate text-xs font-medium text-slate-200">
                     {phase.subtitle}

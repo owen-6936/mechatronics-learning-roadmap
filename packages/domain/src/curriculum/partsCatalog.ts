@@ -134,6 +134,18 @@ export const STARTER_PARTS_CATALOG: CatalogPart[] = [
     category: "linux",
     notes: "Phase 7 Linux kernel interfaces, WireGuard mesh, and Ray/Slurm pool.",
   },
+  {
+    sku: "logic_analyzer_24mhz",
+    name: "24MHz 8-Channel USB Logic Analyzer + PulseView",
+    category: "tools",
+    notes: "Inspect I2C ACK/NACK, SPI clock polarity, I2S timing, and PWM pulses.",
+  },
+  {
+    sku: "buck_converter_5v",
+    name: "5V 3A Synchronous Buck Converter + TVS / Reverse-Polarity Protection",
+    category: "power",
+    notes: "Efficiently step 12V/24V down to 5V without LDO thermal runaway.",
+  },
 ];
 
 export const DEFAULT_STARTER_INVENTORY: InventoryItem[] = [

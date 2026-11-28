@@ -11,7 +11,7 @@ apps/api (Fastify 5 + MongoDB Driver 7)
    ▼
 packages/domain (@mechatronics/domain)
    ├── schemas/     (Zod runtime contracts)
-   ├── curriculum/  (8 phases, 30 nodes, 22 catalog parts)
+   ├── curriculum/  (8 phases, 34 nodes, 24 catalog parts)
    └── engines/     (fsrs.ts, mastery.ts, sprint.ts, penalties.ts, bom.ts)
 ```
 
@@ -24,7 +24,7 @@ Sharing `@mechatronics/domain` guarantees identical formula behavior and Zod val
 | Collection | Primary Key | Purpose | Key Indexes |
 | :--- | :--- | :--- | :--- |
 | `profile` | `"solo_profile"` | Settings, inventory, sprint state, gamification, materialized `masterySnapshot` | `_id` |
-| `curriculum_nodes` | `"node_pX_slug"` | 30 DAG nodes across Phases 0–7 | `_id` |
+| `curriculum_nodes` | `"node_pX_slug"` | 34 DAG nodes across Phases 0–7 | `_id` |
 | `user_progress` | `nodeId` | Node status, `S_i` components, `preFlightCompleted`, `retakeLock`, `fsrsCard`, `notes` | `fsrsCard.nextReviewAt`, `status` |
 | `test_attempts` | `ObjectId` | Immutable ledger of graded quizzes, audits, C++ fixes, labs, HIL proofs | `{ mistakeTags, nodeId }`, `{ nodeId, createdAt }`, `clientEventId` (unique sparse) |
 | `review_logs` | `ObjectId` | Immutable FSRS review history + historical CMI/domain snapshots | `{ reviewedAt, nodeId }`, `clientEventId` (unique sparse) |
@@ -43,7 +43,7 @@ $$S_i = 0.35 \cdot \text{Exam\_and\_Debug\_Score} + 0.35 \cdot \text{Lab\_and\_H
   - `requiresPhysicalHardware: false`: `100` on Virtual/CAD/KiCad completion.
 
 ### Continuous Curriculum Mastery Index (`CMI`)
-$$\text{CMI} = \text{clamp}_{[1, 100]}\left(\sum_{i=1}^{30} \frac{w_i}{100} \cdot S_i\right)$$
+$$\text{CMI} = \text{clamp}_{[1, 100]}\left(\sum_{i=1}^{34} \frac{w_i}{100} \cdot S_i\right)$$
 where $\sum w_i = 100.0$. Because `Live_FSRS_Retention` decays over time via `ts-fsrs` v6, neglecting reviews pulls CMI downward.
 
 ### Class I–VI Tiers & 7-Day Probation
