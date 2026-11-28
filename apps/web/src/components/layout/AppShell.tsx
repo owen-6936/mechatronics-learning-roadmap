@@ -293,12 +293,12 @@ export function AppShell({
       </dialog>
 
       {/* Main Column */}
-      <div className="flex min-w-0 min-h-dvh flex-col">
+      <div className="flex min-w-0 min-h-dvh flex-col overflow-x-clip">
         {/* Slim Single-Row Telemetry Top Header */}
         <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
-          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-3 sm:px-6">
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
             {/* Left: Mobile Menu + Contextual Location Breadcrumb */}
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}
@@ -316,8 +316,8 @@ export function AppShell({
                 </span>
                 {context.nodeTitle && (
                   <>
-                    <span className="text-slate-600">/</span>
-                    <span className="truncate font-medium text-cyan-300">
+                    <span className="hidden text-slate-600 sm:inline">/</span>
+                    <span className="hidden truncate font-medium text-cyan-300 sm:inline">
                       {context.nodeTitle}
                     </span>
                   </>
@@ -432,7 +432,7 @@ export function AppShell({
           )}
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-24 sm:px-6 lg:py-6 lg:pb-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-24 sm:px-6 sm:py-5 lg:py-6 lg:pb-8">
           <Outlet />
         </main>
       </div>

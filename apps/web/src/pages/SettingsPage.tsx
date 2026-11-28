@@ -8,20 +8,26 @@ import type {
   Profile,
 } from "@mechatronics/domain";
 import {
+  BookOpen,
   CheckCircle2,
   Download,
+  Package,
   Save,
   Settings,
   Sparkles,
   Upload,
 } from "lucide-react";
 import { ApiError, profileApi } from "../api/client";
+import { CurriculumManager } from "../components/settings/CurriculumManager";
 import { useBenchContext } from "../context/BenchContext";
 
 interface SettingsPageProps {
   profile: Profile;
   onProfileUpdated: (next: Profile) => void;
+  onRefreshProfile?: () => Promise<void>;
 }
+
+type SettingsTab = "profile" | "modules" | "catalog";
 
 const DREAM_PROJECTS: Array<{ id: DreamProjectId; label: string; scope: string }> = [
   { id: "pd_power_station", label: "Project A: 100W USB-C PD Power Station", scope: "Phases 1–3, 6" },
@@ -33,8 +39,10 @@ const DREAM_PROJECTS: Array<{ id: DreamProjectId; label: string; scope: string }
 export function SettingsPage({
   profile,
   onProfileUpdated,
+  onRefreshProfile,
 }: SettingsPageProps) {
   const { openCopilot } = useBenchContext();
+  const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
 
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [preferredFramework, setPreferredFramework] =
@@ -173,18 +181,19 @@ export function SettingsPage({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-400/30">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-400/30">
             <Settings className="h-5 w-5" />
           </span>
-          <div>
-            <h1 className="text-lg font-bold text-white">
-              Bench Configuration &amp; Data Portability
+          <div className="min-w-0">
+            <h1 className="text-base font-bold text-white sm:text-lg">
+              Bench Configuration &amp; Curriculum CMS
             </h1>
             <p className="text-xs text-slate-400">
-              Tune study cadence, AI coaching depth, hardware mode, and portable JSON backups.
+              Tune study cadence, backups, and edit every MongoDB study module,
+              resource link, phase, or hardware part.
             </p>
           </div>
         </div>
@@ -196,10 +205,56 @@ export function SettingsPage({
               "Help me choose between ESP-IDF and PlatformIO-Arduino for my dream projects."
             )
           }
-          className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 sm:w-auto"
         >
           <Sparkles className="h-4 w-4" />
           <span>Ask AI about settings</span>
+        </button>
+      </div>
+
+      {/* Studio Tab Bar */}
+      <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "profile"}
+          onClick={() => setActiveTab("profile")}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+            activeTab === "profile"
+              ? "border-cyan-400 bg-cyan-500/15 text-cyan-200"
+              : "border-slate-800 bg-slate-900 text-slate-400 hover:text-white"
+          }`}
+        >
+          <Settings className="h-3.5 w-3.5" />
+          <span>Bench Profile &amp; Backups</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "modules"}
+          onClick={() => setActiveTab("modules")}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+            activeTab === "modules"
+              ? "border-cyan-400 bg-cyan-500/15 text-cyan-200"
+              : "border-slate-800 bg-slate-900 text-slate-400 hover:text-white"
+          }`}
+        >
+          <BookOpen className="h-3.5 w-3.5" />
+          <span>Study Modules &amp; Resources</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "catalog"}
+          onClick={() => setActiveTab("catalog")}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+            activeTab === "catalog"
+              ? "border-cyan-400 bg-cyan-500/15 text-cyan-200"
+              : "border-slate-800 bg-slate-900 text-slate-400 hover:text-white"
+          }`}
+        >
+          <Package className="h-3.5 w-3.5" />
+          <span>Phases &amp; Parts Catalog</span>
         </button>
       </div>
 
@@ -212,11 +267,28 @@ export function SettingsPage({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      {activeTab === "modules" && (
+        <CurriculumManager
+          key="cms-modules"
+          initialView="modules"
+          onCurriculumMutated={onRefreshProfile}
+        />
+      )}
+
+      {activeTab === "catalog" && (
+        <CurriculumManager
+          key="cms-catalog"
+          initialView="catalog"
+          onCurriculumMutated={onRefreshProfile}
+        />
+      )}
+
+      {activeTab === "profile" && (
+      <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
         {/* Left: Bench Settings Form */}
         <form
           onSubmit={(e) => void handleSaveSettings(e)}
-          className="min-w-0 space-y-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-6 lg:col-span-7"
+          className="min-w-0 space-y-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6 lg:col-span-7"
         >
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
             Profile &amp; Study Cadence
@@ -387,14 +459,14 @@ export function SettingsPage({
         </form>
 
         {/* Right: JSON Backup & Restore */}
-        <section className="min-w-0 space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-6 lg:col-span-5">
+        <section className="min-w-0 space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6 lg:col-span-5">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
             JSON Bench Backup &amp; Restore
           </h2>
           <p className="text-xs leading-relaxed text-slate-300">
             Export a single portable JSON snapshot containing your profile,
-            BOM inventory, all 30 curriculum node states, personal notes, FSRS
-            cards, and Build Log entries.
+            BOM inventory, all curriculum module &amp; resource edits, node
+            progress, personal notes, FSRS cards, and Build Log entries.
           </p>
 
           <div className="space-y-3 pt-2">
@@ -428,6 +500,7 @@ export function SettingsPage({
           )}
         </section>
       </div>
+      )}
     </div>
   );
 }

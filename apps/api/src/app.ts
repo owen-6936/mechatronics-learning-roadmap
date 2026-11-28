@@ -11,6 +11,7 @@ import { registerTestRoutes } from "./routes/tests.js";
 import { registerReviewRoutes } from "./routes/reviews.js";
 import { registerLogRoutes } from "./routes/logs.js";
 import { registerAiRoutes } from "./routes/ai.js";
+import { registerManageRoutes } from "./routes/manage.js";
 import { registerSyncRoutes } from "./routes/sync.js";
 import {
   createResilientAIProvider,
@@ -38,12 +39,25 @@ export async function buildApp(
   await app.register(fastifyCors, {
     origin: env.CORS_ORIGIN.split(",").map((s) => s.trim()),
     credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   });
   await app.register(fastifyMultipart, {
     limits: {
       fileSize: 15 * 1024 * 1024,
       files: 4,
     },
+  });
+
+  app.addHook("onSend", async (request, reply, payload) => {
+    if (
+      request.url.startsWith("/api/") &&
+      !request.url.startsWith("/api/media/") &&
+      !reply.hasHeader("Cache-Control")
+    ) {
+      reply.header("Cache-Control", "no-store");
+    }
+    return payload;
   });
 
   app.setErrorHandler((error, _request, reply) => {
@@ -85,6 +99,7 @@ export async function buildApp(
   await registerReviewRoutes(app, db);
   await registerLogRoutes(app, db, mediaStorage);
   await registerAiRoutes(app, db, aiProvider);
+  await registerManageRoutes(app, db);
   await registerSyncRoutes(app, db);
 
   return app;

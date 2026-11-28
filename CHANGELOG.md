@@ -5,6 +5,21 @@ All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are docume
 ## [Unreleased]
 
 ### Added
+- **MongoDB Curriculum & Resource Management System (`/api/manage/*` + Settings Studio)**:
+  - Destructured all 30 study modules (`curriculum_nodes`), 8 phases (`curriculum_phases`), and 22 parts (`parts_catalog`) cleanly into MongoDB as the live source of truth without altering any curriculum content.
+  - Updated `seedDatabase()` to insert missing records only unless `forceReset: true` is passed, preventing restarts or re-seeds from overwriting user edits.
+  - Added full CRUD routes (`GET/PUT/POST/DELETE` for modules, phases, catalog parts, plus non-destructive `reset-defaults`) and an interactive **Study Modules & Resources** + **Phases & Parts Catalog** management studio inside `SettingsPage` (`CurriculumManager`).
+  - Extended portable JSON backups (`BenchBackupSchema`) to include custom curriculum nodes, phases, and parts catalog entries.
+- **Mobile Responsiveness Overhaul (`360×800`+)**:
+  - Updated `ModalDialog` (`max-h-[90svh]`, scrollable `overscroll-contain` body), `AppShell` narrow header truncation, `InventoryPage`, `EngineeringLogPage` (`min-w-0`), `DashboardPage`, `GrowthTimelineChart`, `HardwareBadgesShelf`, `RevisionHubPage`, `LessonWorkspacePage`, `AssessmentHub`, and `SettingsPage`.
+  - Expanded Playwright E2E `mobile-chromium` (`360×800`) and `desktop-chromium` suites to enforce zero horizontal overflow across all 7 routes plus live MongoDB persistence tests.
+
+### Fixed
+- **Cross-Origin Mutation & Persistence Bug (`CORS` + Cache + Inventory)**:
+  - Explicitly enabled `PUT`, `PATCH`, `DELETE`, `OPTIONS` in `@fastify/cors` (fixing Fastify CORS's default `GET,HEAD,POST` restriction that blocked cross-origin `PUT /api/profile/inventory`, `PATCH /api/profile`, `PATCH /api/progress/:nodeId/notes`, and `DELETE /api/logs/:logId` on Vercel ↔ Render deployments).
+  - Emitted `Cache-Control: no-store` on `/api/*` JSON responses, passed `cache: "no-store"` in browser `fetch`, added Workbox `navigateFallbackDenylist: [/^\/api\//]`, synced IndexedDB profile cache immediately on mutations, added visible `Unsaved changes` + `role="alert"` error banners on `InventoryPage`, and persisted lesson "No Hardware Today" toggles directly to MongoDB.
+
+### Added
 - **Release-Driven CD Pipeline (`.github/workflows/cd.yml` & `render.yaml`)**:
   - Added Render Docker blueprint (`render.yaml`) with `autoDeploy: false` and `/api/health` checks.
   - Added CI-gated `cd.yml` deploying `release/v*` branches to Render (`apps/api`) and Vercel (`apps/web`), verifying live health/URL checks, and then promoting `release/vX.Y.Z` → `main` via `--no-ff` + annotated tag `vX.Y.Z`.

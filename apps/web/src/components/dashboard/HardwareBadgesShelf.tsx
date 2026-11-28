@@ -15,8 +15,8 @@ export function HardwareBadgesShelf({
   const earnedMap = new Map(earnedBadges.map((b) => [b.badgeId, b]));
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-      <div className="flex items-center justify-between gap-2">
+    <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-slate-400">
           <Award className="h-4 w-4 text-amber-400" />
           <span>Hardware Badges</span>
@@ -26,7 +26,7 @@ export function HardwareBadgesShelf({
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2">
         {HARDWARE_BADGE_CATALOG.map((spec) => {
           const earned = earnedMap.get(spec.badgeId);
           return (

@@ -65,8 +65,10 @@ pnpm dev
 pnpm build       # Compile @mechatronics/domain, @mechatronics/api, and Vite bundle
 pnpm typecheck   # Strict TypeScript checks across all 3 workspaces
 pnpm test        # Domain unit tests + MongoDB API integration tests + Web UI tests
-pnpm test:e2e    # Playwright desktop (1440px) & mobile (390px) E2E responsive verification
+pnpm test:e2e    # Playwright desktop (1440px) & mobile (360px) E2E responsive & persistence verification
 ```
+
+Built-in Settings now also includes a **Curriculum & Resource Management Studio** to edit study modules, videos/readings, pre-flight checks, rubrics, phases, and the BOM parts catalog directly in MongoDB.
 
 ---
 

@@ -3,7 +3,6 @@ import type { Db } from "mongodb";
 import { z } from "zod";
 import {
   BenchBackupSchema,
-  CURRICULUM_NODES,
   DomainKeySchema,
   DreamProjectIdSchema,
   GrowthTimelineResponseSchema,
@@ -84,7 +83,15 @@ export async function registerProfileRoutes(
     "/api/inventory/catalog",
     { preHandler: [requireAuth] },
     async (_request, reply) => {
-      return reply.send({ parts: STARTER_PARTS_CATALOG });
+      const partDocs = await cols.partsCatalog
+        .find({})
+        .sort({ category: 1, name: 1 })
+        .toArray();
+      const parts =
+        partDocs.length > 0
+          ? partDocs.map(({ _id: _omit, ...rest }) => rest)
+          : STARTER_PARTS_CATALOG;
+      return reply.send({ parts });
     }
   );
 
@@ -109,10 +116,11 @@ export async function registerProfileRoutes(
         }
       );
 
-      const nodes = await cols.curriculumNodes
-        .find({})
-        .sort({ phase: 1, order: 1 })
-        .toArray();
+      const [{ profile }, nodes] = await Promise.all([
+        recomputeAndPersistSnapshot(db),
+        cols.curriculumNodes.find({}).sort({ phase: 1, order: 1 }).toArray(),
+      ]);
+
       const readinessSummary = nodes.map((node) => ({
         nodeId: node._id,
         title: node.title,
@@ -120,13 +128,14 @@ export async function registerProfileRoutes(
         ...evaluateNodeHardwareReadiness(
           node,
           body.inventory,
-          current.settings.hardwareAccessMode
+          profile.settings.hardwareAccessMode
         ),
       }));
 
       return reply.send({
         inventory: body.inventory,
         readinessSummary,
+        profile,
       });
     }
   );
@@ -142,17 +151,22 @@ export async function registerProfileRoutes(
       );
 
       // Pick highest-weight incomplete node in that domain as Sprint Boss
-      const progressList = await cols.userProgress.find({}).toArray();
+      const [allNodes, progressList] = await Promise.all([
+        cols.curriculumNodes.find({}).toArray(),
+        cols.userProgress.find({}).toArray(),
+      ]);
       const progressMap = new Map(progressList.map((p) => [p._id, p]));
-      const sprintBoss = CURRICULUM_NODES.filter(
-        (n) =>
-          n.domainWeights[body.domain] >= 0.2 &&
-          progressMap.get(n._id)?.status !== "mastered"
-      ).sort(
-        (a, b) =>
-          b.domainWeights[body.domain] - a.domainWeights[body.domain] ||
-          a.phase - b.phase
-      )[0];
+      const sprintBoss = allNodes
+        .filter(
+          (n) =>
+            n.domainWeights[body.domain] >= 0.2 &&
+            progressMap.get(n._id)?.status !== "mastered"
+        )
+        .sort(
+          (a, b) =>
+            b.domainWeights[body.domain] - a.domainWeights[body.domain] ||
+            a.phase - b.phase
+        )[0];
 
       const sprint = {
         domain: body.domain,
@@ -198,10 +212,20 @@ export async function registerProfileRoutes(
     { preHandler: [requireAuth] },
     async (_request, reply) => {
       const { profile } = await recomputeAndPersistSnapshot(db);
-      const [userProgress, rawLogs, rawReviewLogs] = await Promise.all([
+      const [
+        userProgress,
+        rawLogs,
+        rawReviewLogs,
+        curriculumNodes,
+        rawPhases,
+        rawParts,
+      ] = await Promise.all([
         cols.userProgress.find({}).toArray(),
         cols.engineeringLogs.find({}).sort({ createdAt: -1 }).toArray(),
         cols.reviewLogs.find({}).sort({ reviewedAt: -1 }).limit(500).toArray(),
+        cols.curriculumNodes.find({}).sort({ phase: 1, order: 1 }).toArray(),
+        cols.curriculumPhases.find({}).sort({ phase: 1 }).toArray(),
+        cols.partsCatalog.find({}).sort({ category: 1, name: 1 }).toArray(),
       ]);
 
       const engineeringLogs = rawLogs.map((doc) => ({
@@ -212,6 +236,8 @@ export async function registerProfileRoutes(
         ...doc,
         ...(doc._id ? { _id: String(doc._id) } : {}),
       }));
+      const curriculumPhases = rawPhases.map(({ _id: _omit, ...rest }) => rest);
+      const partsCatalog = rawParts.map(({ _id: _omit, ...rest }) => rest);
 
       const backup = BenchBackupSchema.parse({
         schemaVersion: 1,
@@ -220,6 +246,9 @@ export async function registerProfileRoutes(
         userProgress,
         engineeringLogs,
         reviewLogs,
+        ...(curriculumNodes.length > 0 ? { curriculumNodes } : {}),
+        ...(curriculumPhases.length > 0 ? { curriculumPhases } : {}),
+        ...(partsCatalog.length > 0 ? { partsCatalog } : {}),
       });
 
       return reply.send(backup);
@@ -247,6 +276,32 @@ export async function registerProfileRoutes(
           },
         }
       );
+
+      if (backup.curriculumNodes && backup.curriculumNodes.length > 0) {
+        for (const node of backup.curriculumNodes) {
+          await cols.curriculumNodes.replaceOne({ _id: node._id }, node, {
+            upsert: true,
+          });
+        }
+      }
+
+      if (backup.curriculumPhases && backup.curriculumPhases.length > 0) {
+        for (const phase of backup.curriculumPhases) {
+          await cols.curriculumPhases.replaceOne(
+            { _id: `phase_${phase.phase}` },
+            phase,
+            { upsert: true }
+          );
+        }
+      }
+
+      if (backup.partsCatalog && backup.partsCatalog.length > 0) {
+        for (const part of backup.partsCatalog) {
+          await cols.partsCatalog.replaceOne({ _id: part.sku }, part, {
+            upsert: true,
+          });
+        }
+      }
 
       for (const prog of backup.userProgress) {
         await cols.userProgress.replaceOne({ _id: prog._id }, prog, {

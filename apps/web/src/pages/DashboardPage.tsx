@@ -134,10 +134,10 @@ export function DashboardPage({
   return (
     <div className="space-y-6">
       {/* Top Hero Row: CMI Ring + Competency Radar + Study & Sprint Status */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
         {/* CMI & Class Ladder */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 lg:col-span-4">
-          <div className="flex items-center justify-between">
+        <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6 lg:col-span-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
               Curriculum Mastery Index
             </h2>
@@ -146,7 +146,7 @@ export function DashboardPage({
             </span>
           </div>
 
-          <div className="mt-5 flex items-center gap-6">
+          <div className="mt-5 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-6">
             <div className="relative flex h-32 w-32 shrink-0 items-center justify-center">
               <svg className="h-32 w-32 -rotate-90" viewBox="0 0 128 128">
                 <circle
@@ -218,7 +218,7 @@ export function DashboardPage({
         </section>
 
         {/* 5-Axis Competency Radar & Pillar Bars */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 lg:col-span-5">
+        <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6 lg:col-span-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
               Multi-Pillar Competency Radar
@@ -274,7 +274,7 @@ export function DashboardPage({
         </section>
 
         {/* Focused Sprint & Study Window */}
-        <section className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/70 p-6 lg:col-span-3">
+        <section className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6 lg:col-span-3">
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
@@ -386,7 +386,7 @@ export function DashboardPage({
       </div>
 
       {/* Active Queue / Next Up Nodes */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold text-white">

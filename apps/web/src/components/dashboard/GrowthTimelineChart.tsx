@@ -54,7 +54,7 @@ export function GrowthTimelineChart({ points }: GrowthTimelineChartProps) {
   const latest = points[points.length - 1];
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+    <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-slate-400">
@@ -68,7 +68,7 @@ export function GrowthTimelineChart({ points }: GrowthTimelineChartProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1 sm:flex-wrap">
           {OVERLAY_SERIES.map((s) => {
             const active = activeOverlay === s.key;
             return (
@@ -76,7 +76,7 @@ export function GrowthTimelineChart({ points }: GrowthTimelineChartProps) {
                 key={s.key}
                 type="button"
                 onClick={() => setActiveOverlay(active ? null : s.key)}
-                className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                className={`shrink-0 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
                   active
                     ? "border-slate-500 bg-slate-800 text-white"
                     : "border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200"

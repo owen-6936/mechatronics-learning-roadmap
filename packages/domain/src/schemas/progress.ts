@@ -5,6 +5,11 @@ import {
   NodeStatusSchema,
   TestTypeSchema,
 } from "./common.js";
+import {
+  CatalogPartSchema,
+  CurriculumNodeSchema,
+  PhaseDefinitionSchema,
+} from "./curriculum.js";
 import { ProfileSchema } from "./profile.js";
 
 export const FsrsCardStateSchema = z.object({
@@ -230,6 +235,9 @@ export const BenchBackupSchema = z.object({
   userProgress: z.array(UserProgressSchema),
   engineeringLogs: z.array(EngineeringLogSchema),
   reviewLogs: z.array(ReviewLogSchema).default([]),
+  curriculumNodes: z.array(CurriculumNodeSchema).optional(),
+  curriculumPhases: z.array(PhaseDefinitionSchema).optional(),
+  partsCatalog: z.array(CatalogPartSchema).optional(),
 });
 export type BenchBackup = z.infer<typeof BenchBackupSchema>;
 

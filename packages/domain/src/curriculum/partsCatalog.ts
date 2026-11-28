@@ -1,11 +1,5 @@
+import type { CatalogPart } from "../schemas/curriculum.js";
 import type { InventoryItem } from "../schemas/profile.js";
-
-export interface CatalogPart {
-  sku: string;
-  name: string;
-  category: InventoryItem["category"];
-  notes: string;
-}
 
 export const STARTER_PARTS_CATALOG: CatalogPart[] = [
   {

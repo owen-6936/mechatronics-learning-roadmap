@@ -302,7 +302,7 @@ export function AssessmentHub({
   const totalSi = progress?.masteryScore ?? 0;
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-5">
+    <section className="space-y-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-white">
@@ -538,7 +538,7 @@ export function AssessmentHub({
                       }))
                     }
                     placeholder="Enter calculated value"
-                    className="w-48 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white sm:w-48"
                   />
                   {q.unit && (
                     <span className="font-mono text-slate-400">{q.unit}</span>
