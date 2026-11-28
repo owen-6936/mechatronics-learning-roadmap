@@ -2,11 +2,9 @@ name: CD (Release Deploy & Promote to main)
 
 # Git Flow:
 #   feat/* or fix/* -> PR into develop -> PR into release/vX.Y.Z
-#   CI passes on release/vX.Y.Z -> CD deploys Render & Vercel -> promotes release/vX.Y.Z -> main + tag vX.Y.Z
+#   Push to release/vX.Y.Z -> CI verify -> Deploy Render & Vercel (Mechatronics env) -> Promote release/vX.Y.Z -> main + tag vX.Y.Z
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
+  push:
     branches:
       - "release/v*"
   workflow_dispatch:
@@ -31,7 +29,6 @@ permissions:
 jobs:
   resolve-release:
     name: Resolve Release Branch
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     outputs:
       branch: ${{ steps.meta.outputs.branch }}
@@ -44,7 +41,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             BRANCH="${{ inputs.release_branch }}"
           else
-            BRANCH="${{ github.event.workflow_run.head_branch }}"
+            BRANCH="${{ github.ref_name }}"
           fi
 
           IS_RELEASE="false"
@@ -68,9 +65,17 @@ jobs:
           echo "is_release=$IS_RELEASE" >> "$GITHUB_OUTPUT"
           echo "Resolved branch '$BRANCH' (is_release=$IS_RELEASE, tag='$TAG')"
 
+  verify:
+    name: Verify Build, Tests & E2E
+    needs: resolve-release
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.resolve-release.outputs.branch }}
+
   deploy-backend-render:
     name: Deploy Backend to Render
-    needs: resolve-release
+    needs: [resolve-release, verify]
+    environment: Mechatronics
     runs-on: ubuntu-latest
     steps:
       - name: Trigger & verify Render deploy
@@ -164,7 +169,8 @@ jobs:
 
   deploy-frontend-vercel:
     name: Deploy Frontend to Vercel
-    needs: [resolve-release, deploy-backend-render]
+    needs: [resolve-release, verify, deploy-backend-render]
+    environment: Mechatronics
     runs-on: ubuntu-latest
     steps:
       - name: Detect Vercel deploy mode
@@ -265,8 +271,9 @@ jobs:
 
   promote-release-to-main:
     name: Promote Release to main & Tag
-    needs: [resolve-release, deploy-backend-render, deploy-frontend-vercel]
-    if: needs.resolve-release.outputs.is_release == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.merge_to_main) || github.event_name == 'workflow_run')
+    needs: [resolve-release, verify, deploy-backend-render, deploy-frontend-vercel]
+    environment: Mechatronics
+    if: needs.resolve-release.outputs.is_release == 'true' && (github.event_name == 'push' || inputs.merge_to_main)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
