@@ -35,11 +35,13 @@ mechatronics-learning-roadmap/
 ## Quickstart (Local Development)
 
 ### Prerequisites
+
 - Node.js `>= 22` (tested on `v26.7.0`)
 - `pnpm` (`12.18.0`)
 - Docker (for local MongoDB 7 fallback, or a MongoDB Atlas M0 URI)
 
 ### 1. Configure Environment
+
 ```bash
 cp .env.example .env
 pnpm hash-password "your-bench-passcode"
@@ -47,6 +49,7 @@ pnpm hash-password "your-bench-passcode"
 ```
 
 ### 2. Start MongoDB & Install Dependencies
+
 ```bash
 pnpm install
 docker compose up -d
@@ -54,13 +57,16 @@ pnpm db:seed
 ```
 
 ### 3. Run API + Web Bench
+
 ```bash
 pnpm dev
 ```
+
 - Web UI: `http://localhost:5173` (proxies `/api/*` to `http://localhost:4000`)
 - API Health: `http://localhost:4000/api/health`
 
 ### 4. Verification Commands
+
 ```bash
 pnpm build       # Compile @mechatronics/domain, @mechatronics/api, and Vite bundle
 pnpm typecheck   # Strict TypeScript checks across all 3 workspaces
