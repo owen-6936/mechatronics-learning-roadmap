@@ -4,17 +4,20 @@ import {
   MutatedProblemResponseSchema,
   SocraticTriageResponseSchema,
   createSeededRng,
+  generateMutatedConceptDrill,
   gradeFeynmanDeterministic,
   type CopilotChatMessage,
   type CopilotChatResponse,
   type CopilotContext,
+  type CurriculumNode,
+  type DrillQuestion,
   type FeynmanGradeResponse,
   type FeynmanRubric,
   type HardwareAccessMode,
   type MutatedProblemResponse,
   type SocraticTriageResponse,
 } from "@mechatronics/domain";
-import type { z } from "zod";
+import { z } from "zod";
 import type { AppEnv } from "../config/env.js";
 
 export interface TriageChecklistState {
@@ -81,8 +84,42 @@ export interface AIProvider {
     basePrompt: string;
     seed: string;
   }): Promise<MutatedProblemResponse>;
+  generateMutatedDrills(input: {
+    node: CurriculumNode;
+    seed: string;
+    mode: "standard" | "hardcore";
+    previousPrompts?: string[];
+  }): Promise<{
+    scenarioPrompt: string;
+    questions: DrillQuestion[];
+    provider: "local" | "cloud" | "deterministic";
+  }>;
   copilotChat(input: CopilotChatInput): Promise<CopilotChatResponse>;
 }
+
+const AiMutatedDrillsSchema = z.object({
+  scenarioPrompt: z.string().min(10),
+  questions: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        prompt: z.string().min(10),
+        options: z
+          .array(
+            z.object({
+              id: z.enum(["a", "b", "c"]),
+              label: z.string().min(3),
+            })
+          )
+          .length(3),
+        expectedOptionId: z.enum(["a", "b", "c"]),
+        mistakeTag: z.string().min(2),
+        explanation: z.string().min(10),
+      })
+    )
+    .min(2)
+    .max(4),
+});
 
 const SCENARIO_FRAMES = [
   "100W USB-C PD Power Station enclosure bench test",
@@ -202,6 +239,20 @@ export class DeterministicFallbackProvider implements AIProvider {
       hint: "Keep units consistent and verify absolute maximum ratings before computing.",
       provider: "deterministic",
     };
+  }
+
+  async generateMutatedDrills(input: {
+    node: CurriculumNode;
+    seed: string;
+    mode: "standard" | "hardcore";
+    previousPrompts?: string[];
+  }): Promise<{
+    scenarioPrompt: string;
+    questions: DrillQuestion[];
+    provider: "local" | "cloud" | "deterministic";
+  }> {
+    const gen = generateMutatedConceptDrill(input.node, input.seed, input.mode);
+    return { ...gen, provider: "deterministic" };
   }
 
   async copilotChat(input: CopilotChatInput): Promise<CopilotChatResponse> {
@@ -485,7 +536,7 @@ export class OpenAICompatibleAIProvider implements AIProvider {
     this.baseUrl = config.baseUrl.replace(/\/$/, "");
     this.model = config.model;
     this.apiKey = config.apiKey;
-    this.timeoutMs = config.timeoutMs ?? (config.name === "cloud" ? 35_000 : 15_000);
+    this.timeoutMs = config.timeoutMs ?? (config.name === "cloud" ? 20_000 : 10_000);
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
 
@@ -650,6 +701,95 @@ export class OpenAICompatibleAIProvider implements AIProvider {
     return { ...res, provider: this.name };
   }
 
+  async generateMutatedDrills(input: {
+    node: CurriculumNode;
+    seed: string;
+    mode: "standard" | "hardcore";
+    previousPrompts?: string[];
+  }): Promise<{
+    scenarioPrompt: string;
+    questions: DrillQuestion[];
+    provider: "local" | "cloud" | "deterministic";
+  }> {
+    const targetCount = input.mode === "hardcore" ? 3 : 2;
+    const res = await this.structuredChat(
+      "mutated_drills",
+      {
+        type: "object",
+        additionalProperties: false,
+        required: ["scenarioPrompt", "questions"],
+        properties: {
+          scenarioPrompt: { type: "string" },
+          questions: {
+            type: "array",
+            minItems: targetCount,
+            maxItems: targetCount,
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: [
+                "id",
+                "prompt",
+                "options",
+                "expectedOptionId",
+                "mistakeTag",
+                "explanation",
+              ],
+              properties: {
+                id: { type: "string" },
+                prompt: { type: "string" },
+                options: {
+                  type: "array",
+                  minItems: 3,
+                  maxItems: 3,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["id", "label"],
+                    properties: {
+                      id: { type: "string", enum: ["a", "b", "c"] },
+                      label: { type: "string" },
+                    },
+                  },
+                },
+                expectedOptionId: { type: "string", enum: ["a", "b", "c"] },
+                mistakeTag: { type: "string" },
+                explanation: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+      AiMutatedDrillsSchema,
+      "You are a senior ESP32-S3 mechatronics bench examiner. Create brand-new practical fault-diagnosis MCQs with 3 realistic distinct engineering choices (id 'a','b','c') and 1 unambiguous correct choice matching physics/electronics/firmware reality. Never repeat previousPrompts.",
+      `Module: ${input.node.title}\nSummary: ${input.node.summary}\nKey Concepts: ${input.node.feynmanRubric.keyConcepts.join(", ")}\nMode: ${input.mode} (generate ${targetCount} new questions)\nSeed: ${input.seed}\nDo NOT repeat these prompts: ${JSON.stringify(input.previousPrompts ?? [])}`
+    );
+
+    const normalized: DrillQuestion[] = res.questions.map((q, idx) => {
+      const rng = createSeededRng(`${input.node._id}:ai:${input.seed}:${idx}`);
+      const opts = [...q.options];
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      return {
+        id: `q_${input.node._id}_ai_${input.seed}_${idx + 1}`,
+        kind: "mcq",
+        prompt: q.prompt,
+        options: opts,
+        expectedOptionId: q.expectedOptionId,
+        mistakeTag: q.mistakeTag,
+        explanation: q.explanation,
+      };
+    });
+
+    return {
+      scenarioPrompt: res.scenarioPrompt,
+      questions: normalized,
+      provider: this.name,
+    };
+  }
+
   async copilotChat(input: CopilotChatInput): Promise<CopilotChatResponse> {
     const res = await this.structuredChat(
       "copilot_chat",
@@ -774,6 +914,26 @@ export class ResilientAIProvider {
     return this.deterministic.mutateProblem(input);
   }
 
+  async generateMutatedDrills(input: {
+    node: CurriculumNode;
+    seed: string;
+    mode: "standard" | "hardcore";
+    previousPrompts?: string[];
+  }): Promise<{
+    scenarioPrompt: string;
+    questions: DrillQuestion[];
+    provider: "local" | "cloud" | "deterministic";
+  }> {
+    for (const provider of this.getChain()) {
+      try {
+        return await provider.generateMutatedDrills(input);
+      } catch {
+        continue;
+      }
+    }
+    return this.deterministic.generateMutatedDrills(input);
+  }
+
   async copilotChat(input: CopilotChatInput): Promise<CopilotChatResponse> {
     for (const provider of this.getChain()) {
       try {
@@ -795,7 +955,7 @@ export function createResilientAIProvider(
         name: "local",
         baseUrl: env.LM_STUDIO_URL,
         model: env.LM_STUDIO_MODEL,
-        timeoutMs: 15_000,
+        timeoutMs: 10_000,
         fetchImpl,
       })
     : null;
@@ -807,7 +967,7 @@ export function createResilientAIProvider(
           baseUrl: env.CLOUD_AI_BASE_URL,
           model: env.CLOUD_AI_MODEL,
           apiKey: env.CLOUD_AI_API_KEY,
-          timeoutMs: 35_000,
+          timeoutMs: 20_000,
           fetchImpl,
         })
       : null;

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { CURRICULUM_NODES, createInitialFsrsCard } from "@mechatronics/domain";
 import { LessonWorkspacePage } from "../src/pages/LessonWorkspacePage";
-import { aiApi, curriculumApi, testsApi } from "../src/api/client";
+import { curriculumApi, testsApi } from "../src/api/client";
 
 describe("AssessmentHub UX, Scenario Mutation History & Interactive Rubric", () => {
   beforeEach(() => {
@@ -61,8 +61,7 @@ describe("AssessmentHub UX, Scenario Mutation History & Interactive Rubric", () 
       revisionGateLocked: false,
     });
 
-    const getSessionSpy = vi
-      .spyOn(testsApi, "getSession")
+    vi.spyOn(testsApi, "getSession")
       .mockImplementation(async (_id, _mode = "standard", seed = "standard-v1") => ({
         nodeId: solderingNode._id,
         mode: "standard",
@@ -156,9 +155,64 @@ describe("AssessmentHub UX, Scenario Mutation History & Interactive Rubric", () 
       };
     });
 
-    vi.spyOn(aiApi, "mutateProblem").mockResolvedValue({
-      scenarioPrompt: "Bench Variant: XT90 battery pack lug soldering stress test.",
+    const mutateSpy = vi.spyOn(testsApi, "mutateDrill").mockResolvedValue({
+      nodeId: solderingNode._id,
+      mode: "standard",
+      seed: "mut-real-123",
+      sessionId: null,
+      expiresAt: null,
+      scenarioPrompt: "Mutated Bench Scenario (100W PD Power Station)",
+      provider: "deterministic",
+      drillQuestions: [
+        {
+          id: "q_mut_rework_1",
+          kind: "mcq",
+          prompt: "Holding a 400C iron on a small pad for 12s delaminates copper. Why?",
+          options: [
+            { id: "a", label: "Excessive dwell broke down epoxy; use a wider chisel tip" },
+            { id: "b", label: "Flux dissolved copper" },
+            { id: "c", label: "Increase temperature to 480C" },
+          ],
+          mistakeTag: "pad_delamination_dwell",
+          explanation: "Broad contact transfers heat rapidly (<3s).",
+        },
+      ],
     });
+
+    vi.spyOn(testsApi, "submitFeynman").mockResolvedValue({
+      score: 90,
+      passed: true,
+      progress: { ...baseProgress, feynmanPassed: true },
+      xpDelta: 45,
+      feynman: {
+        passed: true,
+        score: 90,
+        missingConcepts: [],
+        followUpQuestion: "Strong explanation of flux wetting.",
+        provider: "deterministic",
+      },
+      snapshot: {
+        cmiScore: 2.0,
+        currentClass: "Class I: Bench Apprentice",
+        probationUntil: null,
+        probationTargetClass: null,
+        pillars: {
+          programming: { score: 0, delta30d: 0 },
+          electrical: { score: 2, delta30d: 0 },
+          mechanical: { score: 0, delta30d: 0 },
+        },
+        foundations: {
+          math: { score: 0, delta30d: 0 },
+          physics: { score: 0, delta30d: 0 },
+        },
+        overdueReviewsCount: 0,
+        lowestCompletedPhaseRetrievability: null,
+        revisionGateLocked: false,
+        imbalanceAlert: null,
+        computedAt: now.toISOString(),
+      },
+      // Intentionally omit optional arrays to verify null-safe crash immunity
+    } as never);
 
     const user = userEvent.setup();
     render(
@@ -184,31 +238,45 @@ describe("AssessmentHub UX, Scenario Mutation History & Interactive Rubric", () 
       screen.getByText(/Saved Scenario & Attempt History \(1\)/i)
     ).toBeInTheDocument();
 
-    // Mutate Scenario loads a new seed, re-enables Submit, and preserves saved attempt #1
+    // Mutate Scenario generates genuinely NEW questions, re-enables Submit, and preserves saved attempt #1
     await user.click(screen.getByRole("button", { name: /^Mutate Scenario$/i }));
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: /Submit Concept Drill/i })
       ).toBeEnabled()
     );
-    expect(getSessionSpy).toHaveBeenLastCalledWith(
+    expect(mutateSpy).toHaveBeenCalledWith(
       "node_p0_soldering",
       "standard",
-      expect.stringMatching(/^mut-/)
+      expect.arrayContaining([expect.stringContaining("12AWG solder ball up")])
     );
+    expect(
+      screen.getByText(/Holding a 400C iron on a small pad for 12s/i)
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/Saved Scenario & Attempt History \(1\)/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Bench Variant: XT90 battery pack lug/i)
+      screen.getByText(/Mutated Bench Scenario \(100W PD Power Station\)/i)
     ).toBeInTheDocument();
 
-    // Interactive Rubric CTAs jump to Feynman and Bench Proof (HIL) tabs
+    // Interactive Rubric CTAs jump to Feynman and submit safely without crashing even on sparse payload
     await user.click(
       screen.getByRole("button", { name: /Answer Feynman Check →/i })
     );
     expect(
       await screen.findByRole("button", { name: /Submit Feynman Explanation/i })
+    ).toBeInTheDocument();
+
+    await user.type(
+      screen.getByPlaceholderText(/Explain in 2–3 clear sentences/i),
+      "Flux removes oxides so molten solder wets cleanly into a concave fillet."
+    );
+    await user.click(
+      screen.getByRole("button", { name: /Submit Feynman Explanation/i })
+    );
+    expect(
+      await screen.findByText(/Strong explanation of flux wetting\./i)
     ).toBeInTheDocument();
 
     await user.click(

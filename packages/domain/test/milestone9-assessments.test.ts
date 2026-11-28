@@ -7,6 +7,7 @@ import {
   SCHEMATIC_SPECS,
   STARTER_PARTS_CATALOG,
   generateConceptDrill,
+  generateMutatedConceptDrill,
   getCppChallenge,
   getRemedialDrillForTag,
   getSchematicAuditSpec,
@@ -226,5 +227,25 @@ describe("Milestone 9: 34-Node Assessments, C++ Bank & Hardcore Differentiation"
 
     expect(allVideoUrls).toHaveLength(68);
     expect(new Set(allVideoUrls).size).toBe(68);
+  });
+
+  it("generates genuinely new questions via generateMutatedConceptDrill across nodes", () => {
+    for (const id of [
+      "node_p0_soldering",
+      "node_p1_mosfet_switching",
+      "node_p4_signal_filtering",
+      "node_p6_battery_bms",
+    ]) {
+      const node = CURRICULUM_NODES.find((n) => n._id === id)!;
+      const basePrompts = new Set(
+        generateConceptDrill(node, "standard-v1", "standard").map((q) => q.prompt)
+      );
+      const mutated = generateMutatedConceptDrill(node, "mut-seed-42", "standard");
+      expect(mutated.questions.length).toBeGreaterThanOrEqual(2);
+      expect(mutated.scenarioPrompt.length).toBeGreaterThan(20);
+      for (const mq of mutated.questions) {
+        expect(basePrompts.has(mq.prompt)).toBe(false);
+      }
+    }
   });
 });
