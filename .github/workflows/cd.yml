@@ -221,30 +221,49 @@ jobs:
           npm i -g vercel@latest
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
 
-          set -a
-          [ -f .vercel/.env.production.local ] && source .vercel/.env.production.local
-          set +a
-
-          if [ -z "${VITE_API_BASE_URL:-}" ] && [ -n "${GH_VITE_API_BASE_URL:-}" ]; then
-            VITE_API_BASE_URL="$GH_VITE_API_BASE_URL"
+          PULLED_URL=""
+          if [ -f .vercel/.env.production.local ]; then
+            PULLED_URL=$(grep -E '^VITE_API_BASE_URL=' .vercel/.env.production.local | tail -n 1 | cut -d= -f2- || true)
           fi
-          if [ -z "${VITE_API_BASE_URL:-}" ] && [ -n "${API_HEALTH_URL:-}" ]; then
-            VITE_API_BASE_URL="${API_HEALTH_URL%/api/health}"
-          fi
-          VITE_API_BASE_URL="${VITE_API_BASE_URL%/}"
 
-          if [ -z "${VITE_API_BASE_URL:-}" ]; then
-            echo "Missing VITE_API_BASE_URL in Vercel env, vars.VITE_API_BASE_URL, and API_HEALTH_URL fallback."
+          RESOLVED_URL=""
+          HEALTH_FALLBACK=""
+          if [ -n "${API_HEALTH_URL:-}" ]; then
+            HEALTH_FALLBACK="${API_HEALTH_URL%/api/health}"
+          fi
+
+          for candidate in "$PULLED_URL" "${GH_VITE_API_BASE_URL:-}" "$HEALTH_FALLBACK"; do
+            clean=$(printf '%s' "$candidate" | tr -d "\"'\r\n ")
+            clean="${clean%/}"
+            if [[ "$clean" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/.*)?$ ]]; then
+              RESOLVED_URL="$clean"
+              break
+            fi
+          done
+
+          if [ -z "$RESOLVED_URL" ]; then
+            echo "Invalid or missing VITE_API_BASE_URL (Vercel masked '[SENSITIVE]' or empty)."
+            echo "Fix: unmark VITE_API_BASE_URL as Sensitive in Vercel OR set GitHub vars.VITE_API_BASE_URL / vars.API_HEALTH_URL in the Mechatronics environment."
             exit 1
           fi
 
-          export VITE_API_BASE_URL
-          printf 'VITE_API_BASE_URL=%s\n' "$VITE_API_BASE_URL" >> apps/web/.env.production.local
+          if [ -f .vercel/.env.production.local ]; then
+            grep -vE '^VITE_API_BASE_URL=' .vercel/.env.production.local > .vercel/.env.production.local.tmp || true
+            mv .vercel/.env.production.local.tmp .vercel/.env.production.local
+          fi
+          mkdir -p .vercel
+          printf 'VITE_API_BASE_URL=%s\n' "$RESOLVED_URL" >> .vercel/.env.production.local
+          printf 'VITE_API_BASE_URL=%s\n' "$RESOLVED_URL" > apps/web/.env.production.local
+          export VITE_API_BASE_URL="$RESOLVED_URL"
 
           vercel build --prod --token="$VERCEL_TOKEN"
 
-          if ! grep -Fq "$VITE_API_BASE_URL" .vercel/output/static/assets/*.js; then
-            echo "Built bundle does not contain VITE_API_BASE_URL=$VITE_API_BASE_URL; aborting deploy to avoid relative /api 405 errors."
+          if ! grep -Fq "$RESOLVED_URL" .vercel/output/static/assets/*.js; then
+            echo "Built bundle does not contain RESOLVED_URL=$RESOLVED_URL; aborting deploy to avoid 405 errors."
+            exit 1
+          fi
+          if grep -Fq "[SENSITIVE]" .vercel/output/static/assets/*.js; then
+            echo "Built bundle still contains literal '[SENSITIVE]'; aborting deploy."
             exit 1
           fi
 
@@ -254,7 +273,7 @@ jobs:
             echo "### Vercel Deploy"
             echo "- Mode: Vercel CLI (prebuilt)"
             echo "- Branch: \`$BRANCH\`"
-            echo "- API Base: \`$VITE_API_BASE_URL\`"
+            echo "- API Base: \`$RESOLVED_URL\`"
             echo "- URL: $DEPLOY_URL"
           } >> "$GITHUB_STEP_SUMMARY"
 
