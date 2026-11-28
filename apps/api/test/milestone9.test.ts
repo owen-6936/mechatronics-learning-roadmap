@@ -216,4 +216,34 @@ inline uint16_t adcRawToMv(uint16_t raw, uint16_t vrefMv) {
     });
     expect(saved?.drillBank).toHaveLength(1);
   });
+
+  it("accepts standard concept drill submissions with nullable sessionId (no 400 Bad Request)", async () => {
+    const sessRes = await app.inject({
+      method: "GET",
+      url: "/api/tests/node_p0_soldering/session?mode=standard",
+      headers: { cookie: authCookie },
+    });
+    expect(sessRes.statusCode).toBe(200);
+    const session = sessRes.json();
+    expect(session.sessionId).toBeNull();
+
+    const conceptRes = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p0_soldering/concept",
+      headers: { cookie: authCookie },
+      payload: {
+        mode: "standard",
+        seed: session.seed,
+        sessionId: null,
+        answers: session.drillQuestions.map(
+          (q: { id: string; options?: Array<{ id: string }> }) => ({
+            questionId: q.id,
+            ...(q.options?.[0] ? { selectedOptionId: q.options[0].id } : {}),
+          })
+        ),
+      },
+    });
+    expect(conceptRes.statusCode).toBe(200);
+    expect(typeof conceptRes.json().score).toBe("number");
+  });
 });
