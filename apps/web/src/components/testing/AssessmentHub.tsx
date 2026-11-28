@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import {
   ApiError,
-  aiApi,
   testsApi,
   type TestOutcomeResponse,
   type TestSessionResponse,
@@ -207,20 +206,25 @@ export function AssessmentHub({
     setMutating(true);
     setErrorMsg(null);
     try {
-      const nextSeed = `mut-${Date.now().toString(36)}`;
-      const [freshSession, mutationRes, attemptRes] = await Promise.all([
-        testsApi.getSession(node._id, mode, nextSeed),
-        aiApi.mutateProblem(node._id, nextSeed).catch(() => null),
-        testsApi.getAttempts(node._id).catch(() => ({ attempts: attempts })),
+      const previousPrompts = session.drillQuestions.map((q) => q.prompt);
+      const [mutatedRes, attemptRes] = await Promise.all([
+        testsApi.mutateDrill(node._id, mode, previousPrompts),
+        testsApi.getAttempts(node._id).catch(() => ({ attempts })),
       ]);
-      setSession(freshSession);
+      setSession({
+        ...session,
+        mode: mutatedRes.mode,
+        seed: mutatedRes.seed,
+        sessionId: mutatedRes.sessionId,
+        expiresAt: mutatedRes.expiresAt,
+        drillQuestions: mutatedRes.drillQuestions,
+      });
       setAttempts(attemptRes.attempts);
       setAnswers({});
       setOutcome(null);
       setPassedSeed(null);
       setMutatedScenario(
-        mutationRes?.scenarioPrompt ??
-          `Scenario mutated (${freshSession.seed}): randomized option order and fresh numerical parameters loaded while preserving your previous attempt history.`
+        `${mutatedRes.scenarioPrompt} (${mutatedRes.provider.toUpperCase()})`
       );
     } catch (err) {
       handleApiFailure(err);
@@ -659,30 +663,31 @@ export function AssessmentHub({
             </span>
             <span className="font-mono">
               XP {outcome.xpDelta >= 0 ? `+${outcome.xpDelta}` : outcome.xpDelta}{" "}
-              · CMI {outcome.snapshot.cmiScore.toFixed(1)}%
+              · CMI {(outcome.snapshot?.cmiScore ?? 0).toFixed(1)}%
             </span>
           </div>
 
           {outcome.feynman && (
             <div className="mt-2 space-y-1">
               <p>{outcome.feynman.followUpQuestion}</p>
-              {outcome.feynman.missingConcepts.length > 0 && (
+              {(outcome.feynman.missingConcepts ?? []).length > 0 && (
                 <p className="font-mono text-[11px] text-amber-300">
-                  Missing concepts: {outcome.feynman.missingConcepts.join(", ")}
+                  Missing concepts:{" "}
+                  {(outcome.feynman.missingConcepts ?? []).join(", ")}
                 </p>
               )}
             </div>
           )}
 
-          {outcome.mistakeTags.length > 0 && !outcome.feynman && (
+          {(outcome.mistakeTags ?? []).length > 0 && !outcome.feynman && (
             <p className="mt-1.5 font-mono text-[11px]">
-              Mistake tags: {outcome.mistakeTags.join(", ")}
+              Mistake tags: {(outcome.mistakeTags ?? []).join(", ")}
             </p>
           )}
 
-          {outcome.unlockedNodeIds.length > 0 && (
+          {(outcome.unlockedNodeIds ?? []).length > 0 && (
             <p className="mt-1.5 font-semibold text-cyan-300">
-              Unlocked next nodes: {outcome.unlockedNodeIds.join(", ")}
+              Unlocked next nodes: {(outcome.unlockedNodeIds ?? []).join(", ")}
             </p>
           )}
         </div>
@@ -1104,14 +1109,26 @@ export function AssessmentHub({
             className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white focus:border-cyan-400 focus:outline-none"
           />
 
-          <button
-            type="submit"
-            disabled={submitting || feynmanText.trim().length < 10}
-            className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
-          >
-            <Brain className="h-3.5 w-3.5" />
-            {submitting ? "Evaluating Explanation..." : "Submit Feynman Explanation"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={submitting || feynmanText.trim().length < 10}
+              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+            >
+              <Brain className="h-3.5 w-3.5" />
+              {submitting
+                ? "Grading explanation (AI with fast fallback)..."
+                : "Submit Feynman Explanation"}
+            </button>
+            {(outcome?.feynman?.passed || progress?.feynmanPassed) && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-emerald-200">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                {outcome?.feynman
+                  ? `Verified (${outcome.feynman.score}%)`
+                  : "Feynman Verified"}
+              </span>
+            )}
+          </div>
         </form>
       )}
 

@@ -285,4 +285,66 @@ inline uint16_t adcRawToMv(uint16_t raw, uint16_t vrefMv) {
     expect(seeds).toContain("standard-v1");
     expect(seeds).toContain("mut-test1");
   });
+
+  it("returns full TestOutcomeResponse fields on Feynman submit and generates genuinely new mutated drills via POST /mutate", async () => {
+    // Feynman response must include top-level score, passed, mistakeTags, and unlockedNodeIds so AssessmentHub never crashes
+    const feynmanRes = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p0_schematics/feynman",
+      headers: { cookie: authCookie },
+      payload: {
+        explanation:
+          "Local net labels stay scoped to one schematic sheet while Hierarchical Pins or Global Labels connect nets across sheets, and Absolute Maximum ratings must never be used as continuous limits.",
+      },
+    });
+    expect(feynmanRes.statusCode).toBe(200);
+    const fBody = feynmanRes.json();
+    expect(typeof fBody.score).toBe("number");
+    expect(typeof fBody.passed).toBe("boolean");
+    expect(Array.isArray(fBody.mistakeTags)).toBe(true);
+    expect(Array.isArray(fBody.unlockedNodeIds)).toBe(true);
+    expect(fBody.feynman).toBeTruthy();
+
+    const baseSess = await app.inject({
+      method: "GET",
+      url: "/api/tests/node_p0_schematics/session?mode=standard",
+      headers: { cookie: authCookie },
+    });
+    const basePrompts = baseSess
+      .json()
+      .drillQuestions.map((q: { prompt: string }) => q.prompt);
+
+    const mutateRes = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p0_schematics/mutate",
+      headers: { cookie: authCookie },
+      payload: { mode: "standard", previousPrompts: basePrompts },
+    });
+    expect(mutateRes.statusCode).toBe(200);
+    const mutated = mutateRes.json();
+    expect(mutated.seed).toMatch(/^mut-/);
+    expect(mutated.drillQuestions.length).toBeGreaterThanOrEqual(2);
+    for (const mq of mutated.drillQuestions) {
+      expect(basePrompts).not.toContain(mq.prompt);
+    }
+
+    // Submitting answers against the new mutated seed grades cleanly against saved customQuestions
+    const gradeMut = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p0_schematics/concept",
+      headers: { cookie: authCookie },
+      payload: {
+        mode: "standard",
+        seed: mutated.seed,
+        answers: mutated.drillQuestions.map(
+          (q: { id: string; options?: Array<{ id: string }> }) => ({
+            questionId: q.id,
+            ...(q.options?.[0] ? { selectedOptionId: q.options[0].id } : {}),
+          })
+        ),
+      },
+    });
+    expect(gradeMut.statusCode).toBe(200);
+    expect(typeof gradeMut.json().score).toBe("number");
+  });
 });

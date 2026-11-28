@@ -367,6 +367,400 @@ export function generateConceptDrill(
   });
 }
 
+const PHASE_MUTATION_BANK: Record<
+  number,
+  Array<{
+    slug: string;
+    prompt: string;
+    correct: string;
+    wrong1: string;
+    wrong2: string;
+    mistakeTag: string;
+    explanation: string;
+  }>
+> = {
+  0: [
+    {
+      slug: "p0_pad_delam",
+      prompt:
+        "During bench rework on a prototype carrier, holding a 400°C iron on a small pad for 12 seconds causes the copper ring to detach from FR4. What failed and how do you prevent it?",
+      correct:
+        "Excessive dwell time broke down the epoxy adhesive; use flux, a broader chisel tip for rapid transfer (<3s), and let the pad cool before re-heating",
+      wrong1:
+        "Rosin flux dissolved the copper foil; solder lead-free joints dry without any external flux",
+      wrong2:
+        "Increase iron temperature to 480°C so the epoxy cures around the joint before solder melts",
+      mistakeTag: "pad_delamination_dwell",
+      explanation:
+        "Broad contact area transfers heat fast so solder wets in ~2 seconds before heat soaks into and delaminates the PCB substrate.",
+    },
+    {
+      slug: "p0_fuse_burden",
+      prompt:
+        "Your DMM reads 0.00A in series on the 400mA jack even though the LED strip is visibly lit. Before tearing down the circuit, what should you inspect first?",
+      correct:
+        "Confirm probes didn't bypass the meter or inspect the internal 400mA ceramic fuse via the meter's own Ω resistance self-check",
+      wrong1:
+        "Switch the selector dial to Continuity while the circuit remains powered to beep-test the shunt",
+      wrong2:
+        "Bridge the COM and mA jacks with a paperclip to reset the internal Hall sensor",
+      mistakeTag: "blown_ammeter_fuse",
+      explanation:
+        "If the load runs elsewhere or the mA fuse tripped earlier, probing mA fails to register current safely; testing fuse continuity unpowered catches blown meter fuses immediately.",
+    },
+    {
+      slug: "p0_net_tie",
+      prompt:
+        "Tracing a multi-block schematic, two pins share an identical local label `MOTOR_EN` on separate hierarchical sub-sheets with no Hierarchical Pin connecting them. Are they electrically connected in netlist?",
+      correct:
+        "No — local net labels stay isolated per sub-sheet unless bridged explicitly via Hierarchical Pins or Global Labels",
+      wrong1:
+        "Yes — matching net strings anywhere in the project merge automatically during ERC",
+      wrong2:
+        "Only if both wires share the same schematic color",
+      mistakeTag: "net_scope_confusion",
+      explanation:
+        "Local net labels only scope within one sheet; hierarchical pins or global labels are mandatory for inter-sheet connectivity.",
+    },
+  ],
+  1: [
+    {
+      slug: "p1_vgs_linear",
+      prompt:
+        "Driving a 5A solenoid with a power MOSFET rated Vgs(th)=2.5–4.0V from a 3.3V ESP32-S3 GPIO causes the MOSFET tab to overheat within 8 seconds. Why?",
+      correct:
+        "Vgs=3.3V barely crosses Vgs(th), trapping the FET in its ohmic/linear transition region with high Rds(on) and I²R heat; choose a true 3.3V logic-level FET",
+      wrong1:
+        "A 100kΩ gate pull-down resistor shorts the 3.3V GPIO current into ground",
+      wrong2:
+        "The flyback diode is backwards and forces AC oscillation into the gate oxide",
+      mistakeTag: "mosfet_linear_region_heat",
+      explanation:
+        "Vgs(th) is only where microamps begin to flow; full saturation requires checking datasheet Rds(on) specified at Vgs <= 3.3V or using a gate driver.",
+    },
+    {
+      slug: "p1_pfet_revpol",
+      prompt:
+        "For high-current reverse-polarity protection on a 12V bench rail without wasting a 0.5V Schottky drop, why must a P-MOSFET be oriented with Drain toward +12V input and Source toward load?",
+      correct:
+        "So its internal body diode conducts initially on valid polarity, lifting Source to turn Vgs negative and fully enhance the low-Rds(on) channel while blocking reversed voltage",
+      wrong1:
+        "Because P-MOSFET gates require +24V relative to Source to turn on",
+      wrong2:
+        "Orienting Source toward +12V lets the body diode clamp reversed battery leads safely",
+      mistakeTag: "reverse_polarity_fet_orientation",
+      explanation:
+        "Reversing a P-MOSFET's Drain/Source puts the body diode forward-biased when input polarity is backwards, defeating reverse-polarity protection.",
+    },
+    {
+      slug: "p1_inrush_sag",
+      prompt:
+        "When an H-bridge reverses a stalled brushed DC motor abruptly, the ESP32-S3 logs a Brownout Reset even though steady-state USB supply voltage measures 5.05V. What fixes the transient?",
+      correct:
+        "Separate high-current motor power from logic 3.3V, ramp PWM instead of instantaneous reversal, and add low-ESR bulk electrolytic + 100nF ceramic decoupling near the driver",
+      wrong1:
+        "Remove all bypass capacitors near ESP32-S3 3V3 so the regulator responds instantaneously",
+      wrong2:
+        "Disable Brownout Detector in menuconfig so 2.2V rail dips are ignored",
+      mistakeTag: "inrush_brownout_sag",
+      explanation:
+        "Instant reversal draws nearly double stall current and collapses supply inductance; local bulk capacitance + ramped commutation + clean logic regulation prevent rail collapse.",
+    },
+  ],
+  2: [
+    {
+      slug: "p2_i2c_stuck_bus",
+      prompt:
+        "After an unexpected ESP32-S3 reset mid-I2C read, the INA226 holds SDA LOW forever and every `i2c_master_transmit` times out. How do you recover cleanly at boot?",
+      correct:
+        "Clock up to 9 SCL pulses while SDA is released (or configure open-drain recovery) until SDA returns HIGH before issuing a STOP condition",
+      wrong1:
+        "Reassign I2C pins to analog ADC inputs at 80MHz",
+      wrong2:
+        "Set `enable_internal_pullup = false` and drive SDA actively HIGH in push-pull mode",
+      mistakeTag: "i2c_bus_hang_recovery",
+      explanation:
+        "An interrupted slave stays mid-byte waiting for clock edges; clocking up to 9 SCL pulses lets it finish shifting out bits and release SDA.",
+    },
+    {
+      slug: "p2_twdt_starvation",
+      prompt:
+        "A tight `while(1)` polling loop pinned to Core 0 triggers `task_wdt: Task watchdog got triggered` after 5 seconds. Why does the ESP32-S3 panic and how do you resolve it?",
+      correct:
+        "The highest-priority busy loop starved Core 0's IDLE task from feeding the Task Watchdog; yield via `vTaskDelay()` or block cleanly on a queue/semaphore",
+      wrong1:
+        "FreeRTOS only permits tasks to run on Core 1 while Core 0 is reserved for Wi-Fi hardware",
+      wrong2:
+        "Declare the loop counter `volatile` so the compiler automatically yields every millisecond",
+      mistakeTag: "twdt_idle_starvation",
+      explanation:
+        "Blocking primitives (`vTaskDelay`, `xQueueReceive`) let lower-priority IDLE tasks reset the Task Watchdog without busy-waiting.",
+    },
+    {
+      slug: "p2_ota_rollback",
+      prompt:
+        "You flash a buggy OTA image that boots, initializes Wi-Fi, then crashes 2 seconds later before calling `esp_ota_mark_app_valid_cancel_rollback()`. What happens next?",
+      correct:
+        "Once the RTC/watchdog resets the device, the bootloader rolls back to the previously confirmed healthy ota partition automatically",
+      wrong1:
+        "The ESP32-S3 bricks permanently and erases the NVS partition",
+      wrong2:
+        "The ROM bootloader compiles the older Git commit over serial UART",
+      mistakeTag: "ota_rollback_lifecycle",
+      explanation:
+        "With `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`, a new OTA image stays in `PENDING_VERIFY` until self-checks pass and mark it valid.",
+    },
+  ],
+  3: [
+    {
+      slug: "p3_thermal_derate",
+      prompt:
+        "An LDO dissipating 2.4W uses a heatsink with R_theta_SA = 18 °C/W plus thermal pad (1.5 °C/W) and R_theta_JC = 3 °C/W at 40°C ambient. Roughly what junction temperature results?",
+      correct:
+        "Tj ≈ 40 + 2.4 × (3 + 1.5 + 18) = 94°C — approaching thermal limits under warm enclosure airflow",
+      wrong1:
+        "Tj ≈ 40 + 2.4 / 22.5 = 40.1°C because parallel airflow cancels junction resistance",
+      wrong2:
+        "Tj stays fixed at 40°C whenever a metal heatsink is attached",
+      mistakeTag: "thermal_resistance_chain",
+      explanation:
+        "Thermal resistances add in series (R_JC + R_CS + R_SA): ΔT = P × ΣR_θ above local enclosure ambient.",
+    },
+    {
+      slug: "p3_heatset_boss",
+      prompt:
+        "When adding brass M3 heat-set inserts into a PETG 3D-printed enclosure standoff, your boss cracks radially when pressed in. What CAD adjustment fixes it?",
+      correct:
+        "Increase wall perimeters/boss OD around the bore (at least ~2x insert OD) and match the tapered pilot bore diameter to the insert datasheet",
+      wrong1:
+        "Print with 10% infill and shrink wall loops to 1 perimeter so plastic flexes freely",
+      wrong2:
+        "Freeze the brass insert at -20°C and hammer it into an undersized PLA hole",
+      mistakeTag: "dfm_boss_wall_cracking",
+      explanation:
+        "Sufficient solid radial wall thickness and a correctly sized pilot bore give displaced molten polymer room to flow without bursting the boss.",
+    },
+  ],
+  4: [
+    {
+      slug: "p4_aliasing_lpf",
+      prompt:
+        "Propeller vibration at 180 Hz shows up as a slow 20 Hz wobble on an IMU sampled at 200 Hz without a hardware or high-rate pre-filter. What phenomenon is occurring?",
+      correct:
+        "Nyquist aliasing folds frequencies above fs/2 (100 Hz) down into lower apparent frequencies; raise sampling or apply an analog/higher-rate LPF before decimation",
+      wrong1:
+        "I2C pull-up capacitance integrates 180 Hz acceleration linearly into DC voltage",
+      wrong2:
+        "Integral gain windup shifts the IMU resonant pole upward by 160 Hz",
+      mistakeTag: "nyquist_aliasing_error",
+      explanation:
+        "Signal energy above Nyquist (fs/2) aliases back at |f - k*fs| (|180 - 200| = 20 Hz) and cannot be removed after slow sampling.",
+    },
+    {
+      slug: "p4_i2s_framing",
+      prompt:
+        "Your INMP441 I2S microphone returns all zeros except faint clicking while connected with L/R tied to GND. What clock/pin wiring mistake most often causes silence?",
+      correct:
+        "Reading the wrong stereo slot (Right instead of Left for L/R=GND) or swapping BCLK, WS (LRCLK), and SD pins",
+      wrong1:
+        "Missing 100kΩ pulldown on the analog speaker coil inside MAX98357A",
+      wrong2:
+        "Enabling DMA buffers larger than 64 bytes on ESP32-S3",
+      mistakeTag: "i2s_channel_clock_mismatch",
+      explanation:
+        "INMP441 outputs left-channel audio only when L/R=GND and requires clean synchronized BCLK and WS framing from the ESP32-S3 I2S peripheral.",
+    },
+  ],
+  5: [
+    {
+      slug: "p5_derivative_kick",
+      prompt:
+        "When the operator changes target pitch setpoint in a step from 0° to 15°, your quadcopter motors slam to max for 1 cycle before stabilizing. What causes 'derivative kick'?",
+      correct:
+        "Differentiating `error = setpoint - measured` creates an impulse when setpoint jumps; compute the D term on `-d(measured)/dt` instead",
+      wrong1:
+        "P-gain saturates because `dt` was measured in seconds rather than microseconds",
+      wrong2:
+        "Failsafe FSM transitions straight from DISARMED to CALIBRATE during step inputs",
+      mistakeTag: "pid_derivative_kick",
+      explanation:
+        "Because plant physical rate is continuous, taking derivative-on-measurement eliminates setpoint step spikes cleanly while keeping disturbance damping.",
+    },
+    {
+      slug: "p5_cascaded_rate",
+      prompt:
+        "In a cascaded quadcopter flight controller, why does the inner angular-rate PID run at 1kHz+ while the outer attitude-angle loop runs slower around 250Hz?",
+      correct:
+        "Fast gyro rate feedback stabilizes rapid disturbances and motor response before the outer angle loop commands target rotation rates",
+      wrong1:
+        "ESP32-S3 MCPWM outputs cannot exceed 50 Hz unless inner loops throttle down",
+      wrong2:
+        "Running the outer loop faster reduces gyro drift without calibrating accelerometer offsets",
+      mistakeTag: "cascaded_loop_separation",
+      explanation:
+        "Cascaded control separates fast inner actuator/gyro dynamics from slower outer attitude trajectory tracking so neither loop fights the other.",
+    },
+  ],
+  6: [
+    {
+      slug: "p6_series_bms",
+      prompt:
+        "You spot-weld a 6S Li-ion pack where Cell 3 sits at 4.21V while the other five cells sit at 4.05V during charging. What must a safe BMS do?",
+      correct:
+        "Monitor every individual cell tap, bleed/balance high cells, and trip charge cutoff the moment ANY single cell hits overvoltage rather than judging only pack total voltage",
+      wrong1:
+        "Average total voltage (24.46V < 25.2V) and keep pumping full CC current until Cell 3 hits 4.5V",
+      wrong2:
+        "Short Cell 3 directly across the main pack XT60 negative bus through a 10mΩ shunt",
+      mistakeTag: "cell_imbalance_ovp",
+      explanation:
+        "Pack-total voltage hides overcharged single cells; per-cell monitoring and balancing protect against thermal runaway.",
+    },
+    {
+      slug: "p6_antenna_keepout",
+      prompt:
+        "On a custom ESP32-S3-WROOM-1 carrier PCB, your Wi-Fi range drops below 2 meters despite passing ERC/DRC. Inspecting Gerbers shows solid copper ground pour under the PCB trace antenna. Why?",
+      correct:
+        "Copper planes directly beneath the RF keepout zone detune and shield the 2.4 GHz monopole; keep all copper/traces out and overhang the antenna past the board edge",
+      wrong1:
+        "You forgot to set trace width to 4mm on GPIO UART TX/RX lines",
+      wrong2:
+        "FR4 fiberglass stops working above 240 MHz unless coated in lead-free HASL",
+      mistakeTag: "rf_keepout_violation",
+      explanation:
+        "Espressif Hardware Design Guidelines require an explicit no-copper keepout zone under and around the PCB antenna (or overhanging off the PCB edge).",
+    },
+  ],
+  7: [
+    {
+      slug: "p7_systemd_restart",
+      prompt:
+        "Your Raspberry Pi edge telemetry daemon crashes on a transient `/dev/i2c-1` error right after boot and never recovers. How should its `systemd` unit handle resilient startup and recovery?",
+      correct:
+        "Configure `Restart=on-failure`, `RestartSec=3`, and order with `After=network-online.target` alongside clean userspace error handling",
+      wrong1:
+        "Run the script inside `/root/.bashrc` so it runs whenever SSH disconnects",
+      wrong2:
+        "Grant `chmod 777 /dev/mem` and reboot the kernel on every failed I2C ACK",
+      mistakeTag: "systemd_daemon_resilience",
+      explanation:
+        "Proper systemd dependencies and bounded `Restart=` policies keep field Linux daemons resilient without crash-loop thrashing.",
+    },
+    {
+      slug: "p7_wireguard_mtu",
+      prompt:
+        "Over a WireGuard mesh link bridging your compute nodes, small SSH keystrokes work immediately while large Ray object transfers stall. What WireGuard parameter typically fixes stalled large packets?",
+      correct:
+        "Lowering tunnel interface MTU (e.g. `MTU = 1420` or `1380`) to account for WireGuard UDP encapsulation overhead and avoid path MTU blackholes",
+      wrong1:
+        "Switching WireGuard from ChaCha20 to unencrypted telnet inside eBPF",
+      wrong2:
+        "Disabling `AllowedIPs` routing so every peer broadcasts every frame",
+      mistakeTag: "wireguard_mtu_encapsulation",
+      explanation:
+        "WireGuard adds outer IP/UDP/crypto headers; if tunnel MTU matches 1500, oversized encapsulated frames drop silently when ICMP Fragmentation Needed is blocked.",
+    },
+  ],
+};
+
+const DREAM_CONTEXTS = [
+  "100W USB-C PD Power Station build",
+  "ESP32-S3 Quadcopter flight rig",
+  "Edge-to-Cloud AI Agent voice node",
+  "Distributed Compute-Pooler Linux cluster",
+];
+
+export function generateMutatedConceptDrill(
+  node: CurriculumNode,
+  seed: string,
+  mode: "standard" | "hardcore" = "standard"
+): { scenarioPrompt: string; questions: DrillQuestion[] } {
+  const rng = createSeededRng(`${node._id}:mutated:${seed}`);
+  const contextLabel =
+    DREAM_CONTEXTS[Math.floor(rng() * DREAM_CONTEXTS.length)];
+  const questions: DrillQuestion[] = [];
+
+  // 1. Fresh parameterized numeric drill if supported by node
+  const paramQ = buildParameterizedNumericQuestion(node, rng);
+  if (paramQ) {
+    questions.push({
+      ...paramQ,
+      id: `q_${node._id}_mut_${seed}_num`,
+      prompt: `[${contextLabel}] ${paramQ.prompt}`,
+    });
+  }
+
+  // 2. Phase-specific fresh troubleshooting scenarios (never duplicating base MCQs)
+  const pool = PHASE_MUTATION_BANK[node.phase] ?? PHASE_MUTATION_BANK[0];
+  const pickedPool = shuffleWithRng(pool, rng).slice(0, 2);
+  pickedPool.forEach((item, idx) => {
+    const rawOpts: DrillOption[] = [
+      { id: "a", label: item.correct },
+      { id: "b", label: item.wrong1 },
+      { id: "c", label: item.wrong2 },
+    ];
+    questions.push({
+      id: `q_${node._id}_mut_${seed}_${item.slug}_${idx}`,
+      kind: "mcq",
+      prompt: `[${contextLabel}] ${item.prompt}`,
+      options: rawOpts,
+      expectedOptionId: "a",
+      mistakeTag: item.mistakeTag,
+      explanation: item.explanation,
+    });
+  });
+
+  // 3. Dynamic module-specific verification question from rubric & concepts (for Hardcore or <2 fallback)
+  if (mode === "hardcore" || questions.length < 2) {
+    const c1 = node.feynmanRubric.keyConcepts[0] ?? "core signal/power integrity";
+    const c2 = node.feynmanRubric.keyConcepts[1] ?? "thermal/timing verification";
+    const primaryTest = node.tests[0];
+    const safetyRule = node.safetyCriticalRules[0];
+    questions.push({
+      id: `q_${node._id}_mut_${seed}_invariant`,
+      kind: "mcq",
+      prompt: `[${contextLabel} — Edge Stress] On "${node.title}", which verification guarantees safe operation when boundary loads peak?`,
+      options: [
+        {
+          id: "a",
+          label: `${primaryTest?.rubric ?? node.feynmanRubric.referenceSummary}`,
+        },
+        {
+          id: "b",
+          label: `Ignore ${c1} during transient spikes and validate only ${c2} on battery idle`,
+        },
+        {
+          id: "c",
+          label: `Skip pre-power bench checks and rely on firmware reboot recovery if ${c2} fails`,
+        },
+      ],
+      expectedOptionId: "a",
+      mistakeTag:
+        primaryTest?.mistakeTags[0] ??
+        safetyRule ??
+        `${node._id}_mutated_invariant_gap`,
+      ...(safetyRule ? { optionSafetyRules: { b: safetyRule, c: safetyRule } } : {}),
+      explanation: node.feynmanRubric.referenceSummary,
+    });
+  }
+
+  const shuffled = questions.map((q) => {
+    if (q.kind === "mcq" && q.options && q.options.length > 1) {
+      const optRng = createSeededRng(`${node._id}:mut:${seed}:${q.id}`);
+      return {
+        ...q,
+        options: shuffleWithRng(q.options, optRng),
+      };
+    }
+    return q;
+  });
+
+  return {
+    scenarioPrompt: `Mutated Bench Scenario (${contextLabel} · Seed ${seed}): Fresh troubleshooting questions generated for "${node.title}".`,
+    questions: shuffled,
+  };
+}
+
 export function gradeConceptDrill(
   node: CurriculumNode,
   questions: DrillQuestion[],
