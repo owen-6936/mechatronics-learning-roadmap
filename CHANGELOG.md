@@ -5,6 +5,10 @@ All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are docume
 ## [Unreleased]
 
 ### Added
+- **Installable Standalone PWA (`apps/web/public/`, `vite.config.ts`, `index.html`, `usePwaInstall`)**:
+  - Generated custom high-DPI ESP32-S3 chip icons (`favicon.svg`, `pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, `apple-touch-icon.png`), iOS standalone web-app meta tags, complete Web App Manifest, `no-cache` headers for `/sw.js` & `/manifest.webmanifest` in `vercel.json`, and an in-app **Install App** trigger in `AppShell`.
+- **Hardened Release CD Workflow (`.github/workflows/cd.yml`)**:
+  - Supports `release/v*` and `main` on manual dispatch, provisions `pnpm@12.18.0` + Node 24 for Vercel CLI monorepo builds, prints Render/Vercel deployment status & step summaries, warns when fallback Deploy Hooks are used on non-`main` branches, and syncs Render's tracked branch back to `main` after release promotion.
 - **MongoDB Curriculum & Resource Management System (`/api/manage/*` + Settings Studio)**:
   - Destructured all 30 study modules (`curriculum_nodes`), 8 phases (`curriculum_phases`), and 22 parts (`parts_catalog`) cleanly into MongoDB as the live source of truth without altering any curriculum content.
   - Updated `seedDatabase()` to insert missing records only unless `forceReset: true` is passed, preventing restarts or re-seeds from overwriting user edits.

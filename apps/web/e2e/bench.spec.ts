@@ -52,7 +52,12 @@ test.describe("Mechatronics Bench E2E, Persistence & Responsive Flow", () => {
       await expect(drawer).toBeHidden();
     }
 
-    // 2. Zero horizontal overflow audit across ALL 7 routes
+    // 2. Zero horizontal overflow audit across ALL 7 routes & PWA icons reachable
+    const iconRes = await page.request.get("/pwa-192x192.png");
+    expect(iconRes.status()).toBe(200);
+    const appleIconRes = await page.request.get("/apple-touch-icon.png");
+    expect(appleIconRes.status()).toBe(200);
+
     for (const route of ROUTE_ASSERTIONS) {
       await page.goto(route.path);
       await expect(page.locator("main").getByText(route.readyText).first()).toBeVisible();
