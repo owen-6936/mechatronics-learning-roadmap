@@ -30,7 +30,25 @@ import {
   getCachedProfile,
 } from "../offline/syncManager";
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+function normalizeApiBase(raw: unknown): string {
+  const cleaned = String(raw ?? "")
+    .trim()
+    .replace(/^['"]|['"]$/g, "")
+    .replace(/\/+$/, "");
+  if (!cleaned || /^\[.*\]$/.test(cleaned)) {
+    return "";
+  }
+  if (
+    cleaned.startsWith("http://") ||
+    cleaned.startsWith("https://") ||
+    cleaned.startsWith("/")
+  ) {
+    return cleaned;
+  }
+  return `https://${cleaned}`;
+}
+
+const API_BASE = normalizeApiBase(import.meta.env.VITE_API_BASE_URL);
 
 export class ApiError extends Error {
   status: number;
