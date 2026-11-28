@@ -236,6 +236,7 @@ export function App() {
                 <SettingsPage
                   profile={profile!}
                   onProfileUpdated={setProfile}
+                  onRefreshProfile={refreshProfile}
                 />
               }
             />

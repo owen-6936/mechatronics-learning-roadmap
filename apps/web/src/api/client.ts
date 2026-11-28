@@ -54,6 +54,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
+    cache: "no-store",
     credentials: "include",
     headers,
   });
@@ -144,25 +145,34 @@ export const profileApi = {
       throw err;
     }
   },
-  updateProfile: (patch: {
+  updateProfile: async (patch: {
     displayName?: string;
     targetDreamProjects?: Profile["targetDreamProjects"];
     settings?: Partial<ProfileSettings>;
-  }) =>
-    request<Profile>("/api/profile", {
+  }) => {
+    const updated = await request<Profile>("/api/profile", {
       method: "PATCH",
       body: JSON.stringify(patch),
-    }),
+    });
+    await cacheProfile(updated);
+    return updated;
+  },
   getPartsCatalog: () =>
     request<{ parts: CatalogPart[] }>("/api/inventory/catalog"),
-  updateInventory: (inventory: InventoryItem[]) =>
-    request<{
+  updateInventory: async (inventory: InventoryItem[]) => {
+    const res = await request<{
       inventory: InventoryItem[];
       readinessSummary: ReadinessSummaryItem[];
+      profile: Profile;
     }>("/api/profile/inventory", {
       method: "PUT",
       body: JSON.stringify({ inventory }),
-    }),
+    });
+    if (res.profile) {
+      await cacheProfile(res.profile);
+    }
+    return res;
+  },
   startSprint: (domain: DomainKey, durationDays = 7) =>
     request<{ activeFocusedSprint: ActiveFocusedSprint }>(
       "/api/sprints/start",
@@ -176,15 +186,84 @@ export const profileApi = {
       method: "POST",
     }),
   exportBackup: () => request<BenchBackup>("/api/profile/export"),
-  importBackup: (backup: BenchBackup) =>
-    request<{
+  importBackup: async (backup: BenchBackup) => {
+    const res = await request<{
       imported: { progressCount: number; logsCount: number };
       profile: Profile;
     }>("/api/profile/import", {
       method: "POST",
       body: JSON.stringify(backup),
-    }),
+    });
+    if (res.profile) {
+      await cacheProfile(res.profile);
+    }
+    return res;
+  },
   getTimeline: () => request<GrowthTimelineResponse>("/api/profile/timeline"),
+};
+
+export interface ManageCurriculumResponse {
+  phases: PhaseDefinition[];
+  nodes: CurriculumNode[];
+  parts: CatalogPart[];
+}
+
+export const manageApi = {
+  getAll: () => request<ManageCurriculumResponse>("/api/manage/curriculum"),
+  updateNode: (nodeId: string, node: CurriculumNode) =>
+    request<{ node: CurriculumNode; masterySnapshot: MasterySnapshot }>(
+      `/api/manage/nodes/${encodeURIComponent(nodeId)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(node),
+      }
+    ),
+  createNode: (node: CurriculumNode) =>
+    request<{
+      node: CurriculumNode;
+      progress: UserProgress;
+      masterySnapshot: MasterySnapshot;
+    }>("/api/manage/nodes", {
+      method: "POST",
+      body: JSON.stringify(node),
+    }),
+  deleteNode: (nodeId: string) =>
+    request<{
+      deleted: boolean;
+      nodeId: string;
+      masterySnapshot: MasterySnapshot;
+    }>(`/api/manage/nodes/${encodeURIComponent(nodeId)}`, {
+      method: "DELETE",
+    }),
+  updatePhase: (phase: number, data: PhaseDefinition) =>
+    request<{ phase: PhaseDefinition }>(`/api/manage/phases/${phase}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  upsertPart: (sku: string, part: CatalogPart) =>
+    request<{ part: CatalogPart }>(
+      `/api/manage/parts/${encodeURIComponent(sku)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(part),
+      }
+    ),
+  deletePart: (sku: string) =>
+    request<{ deleted: boolean; sku: string }>(
+      `/api/manage/parts/${encodeURIComponent(sku)}`,
+      {
+        method: "DELETE",
+      }
+    ),
+  resetDefaults: () =>
+    request<{
+      phases: PhaseDefinition[];
+      nodes: CurriculumNode[];
+      parts: CatalogPart[];
+      masterySnapshot: MasterySnapshot;
+    }>("/api/manage/reset-defaults", {
+      method: "POST",
+    }),
 };
 
 export const curriculumApi = {

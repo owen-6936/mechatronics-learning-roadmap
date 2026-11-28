@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Settings,
   ShieldAlert,
+  Smartphone,
   Snowflake,
   Sparkles,
   Wifi,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import type { AIStatusReport } from "../../api/client";
 import { useBenchContext } from "../../context/BenchContext";
+import { usePwaInstall } from "../../hooks/usePwaInstall";
 
 interface AppShellProps {
   profile: Profile;
@@ -64,8 +66,10 @@ export function AppShell({
   const location = useLocation();
 
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [showIosInstallTip, setShowIosInstallTip] = useState(false);
   const mobileDialogRef = useRef<HTMLDialogElement>(null);
   const mobileSheetRef = useRef<HTMLElement>(null);
+  const { canPromptInstall, isIosSafari, triggerInstall } = usePwaInstall();
 
   const triggerCopilot = onOpenCopilot ?? (() => openCopilot());
 
@@ -252,6 +256,31 @@ export function AppShell({
           <span>Bench Settings</span>
         </NavLink>
 
+        {(canPromptInstall || isIosSafari) && (
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (canPromptInstall) {
+                  void triggerInstall();
+                } else {
+                  setShowIosInstallTip((v) => !v);
+                }
+              }}
+              className="flex w-full items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+            >
+              <Smartphone className="h-4 w-4 shrink-0" />
+              <span>Install App</span>
+            </button>
+            {isIosSafari && showIosInstallTip && (
+              <p className="rounded-lg border border-slate-800 bg-slate-900/90 p-2 text-[11px] leading-snug text-slate-300">
+                In Safari, tap <strong>Share</strong> and choose{" "}
+                <strong>Add to Home Screen</strong>.
+              </p>
+            )}
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => void onLogout()}
@@ -293,12 +322,12 @@ export function AppShell({
       </dialog>
 
       {/* Main Column */}
-      <div className="flex min-w-0 min-h-dvh flex-col">
+      <div className="flex min-w-0 min-h-dvh flex-col overflow-x-clip">
         {/* Slim Single-Row Telemetry Top Header */}
         <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
-          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-3 sm:px-6">
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
             {/* Left: Mobile Menu + Contextual Location Breadcrumb */}
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}
@@ -316,8 +345,8 @@ export function AppShell({
                 </span>
                 {context.nodeTitle && (
                   <>
-                    <span className="text-slate-600">/</span>
-                    <span className="truncate font-medium text-cyan-300">
+                    <span className="hidden text-slate-600 sm:inline">/</span>
+                    <span className="hidden truncate font-medium text-cyan-300 sm:inline">
                       {context.nodeTitle}
                     </span>
                   </>
@@ -387,6 +416,19 @@ export function AppShell({
                 </button>
               )}
 
+              {canPromptInstall && (
+                <button
+                  type="button"
+                  onClick={() => void triggerInstall()}
+                  aria-label="Install app"
+                  title="Install ESP32-S3 Bench to your device"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 lg:hidden"
+                >
+                  <Smartphone className="h-3.5 w-3.5" />
+                  <span className="hidden min-[400px]:inline">Install</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={triggerCopilot}
@@ -432,7 +474,7 @@ export function AppShell({
           )}
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-24 sm:px-6 lg:py-6 lg:pb-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-24 sm:px-6 sm:py-5 lg:py-6 lg:pb-8">
           <Outlet />
         </main>
       </div>

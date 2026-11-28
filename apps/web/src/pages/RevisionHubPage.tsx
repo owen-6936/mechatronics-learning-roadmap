@@ -118,7 +118,7 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
           return (
             <div
               key={`${item.nodeId}-${q.id}`}
-              className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 text-xs space-y-3"
+              className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 text-xs sm:p-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-cyan-400">
@@ -169,7 +169,7 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
                     }))
                   }
                   placeholder="Calculated value"
-                  className="w-48 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-white"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-white sm:w-48"
                 />
               )}
 
@@ -206,8 +206,8 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
         <div>
           <h1 className="text-xl font-bold text-white">
             FSRS v6 Revision Hub &amp; Weakness Warmups
@@ -247,11 +247,11 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
         <button
           type="button"
           onClick={() => setTab("fsrs")}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
             tab === "fsrs"
               ? "border-cyan-400 bg-cyan-500/15 text-cyan-200"
               : "border-slate-800 bg-slate-900 text-slate-400"
@@ -263,7 +263,7 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
         <button
           type="button"
           onClick={() => setTab("warmup")}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
             tab === "warmup"
               ? "border-amber-400 bg-amber-500/15 text-amber-200"
               : "border-slate-800 bg-slate-900 text-slate-400"
@@ -275,7 +275,7 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
         <button
           type="button"
           onClick={() => setTab("mixed")}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
             tab === "mixed"
               ? "border-indigo-400 bg-indigo-500/15 text-indigo-200"
               : "border-slate-800 bg-slate-900 text-slate-400"
@@ -305,7 +305,7 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
               return (
                 <div
                   key={card.nodeId}
-                  className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-4"
+                  className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-mono text-cyan-400">
@@ -341,32 +341,32 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
                       <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs text-slate-200">
                         {card.referenceSummary}
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                         <button
                           type="button"
                           onClick={() => void handleRate(card.nodeId, 1)}
-                          className="rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-200 ring-1 ring-rose-500/40 hover:bg-rose-500/30"
+                          className="rounded-lg bg-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-200 ring-1 ring-rose-500/40 hover:bg-rose-500/30"
                         >
                           1 · Again
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleRate(card.nodeId, 2)}
-                          className="rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200 ring-1 ring-amber-500/40 hover:bg-amber-500/30"
+                          className="rounded-lg bg-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-200 ring-1 ring-amber-500/40 hover:bg-amber-500/30"
                         >
                           2 · Hard
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleRate(card.nodeId, 3)}
-                          className="rounded-lg bg-cyan-500/20 px-3 py-1.5 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-500/40 hover:bg-cyan-500/30"
+                          className="rounded-lg bg-cyan-500/20 px-3 py-2 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-500/40 hover:bg-cyan-500/30"
                         >
                           3 · Good
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleRate(card.nodeId, 4)}
-                          className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-500/40 hover:bg-emerald-500/30"
+                          className="rounded-lg bg-emerald-500/20 px-3 py-2 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-500/40 hover:bg-emerald-500/30"
                         >
                           4 · Easy
                         </button>

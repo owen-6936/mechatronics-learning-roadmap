@@ -7,6 +7,7 @@ const useLocalChrome = !process.env.CI && fs.existsSync(localChrome);
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: "http://127.0.0.1:5174",
@@ -27,7 +28,7 @@ export default defineConfig({
       name: "mobile-chromium",
       use: {
         browserName: "chromium",
-        viewport: { width: 390, height: 844 },
+        viewport: { width: 360, height: 800 },
         hasTouch: true,
         isMobile: true,
       },

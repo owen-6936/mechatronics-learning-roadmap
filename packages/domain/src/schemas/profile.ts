@@ -6,23 +6,14 @@ import {
   HardwareAccessModeSchema,
   HintAggressivenessSchema,
   MasteryRankSchema,
+  PartCategorySchema,
   PreferredFrameworkSchema,
 } from "./common.js";
 
 export const InventoryItemSchema = z.object({
   sku: z.string().min(1),
   name: z.string().min(1),
-  category: z.enum([
-    "mcu",
-    "power",
-    "switching",
-    "sensor",
-    "actuator",
-    "audio",
-    "tools",
-    "mechanical",
-    "linux",
-  ]),
+  category: PartCategorySchema,
   quantity: z.number().int().min(0),
   notes: z.string().optional(),
 });

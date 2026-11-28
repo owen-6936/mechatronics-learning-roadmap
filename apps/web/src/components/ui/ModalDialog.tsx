@@ -82,22 +82,24 @@ export function ModalDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: "any" } as Record<string, string>)}
-      className={`m-auto w-[calc(100%-2rem)] ${maxWidthClass} rounded-xl border border-slate-700/80 bg-slate-900 p-0 text-slate-100 shadow-2xl`}
+      className={`m-auto max-h-[90svh] w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] ${maxWidthClass} overflow-hidden rounded-xl border border-slate-700/80 bg-slate-900 p-0 text-slate-100 shadow-2xl open:flex open:flex-col`}
     >
-      <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-        <h1 id={titleId} className="text-base font-semibold tracking-tight text-slate-100">
+      <div className="flex shrink-0 items-center justify-between border-b border-slate-800 px-4 py-3.5 sm:px-5 sm:py-4">
+        <h1 id={titleId} className="truncate pr-2 text-base font-semibold tracking-tight text-slate-100">
           {title}
         </h1>
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close dialog"
-          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+          className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="p-5">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+        {children}
+      </div>
     </dialog>
   );
 }

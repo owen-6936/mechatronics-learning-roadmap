@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { DomainWeightsSchema, DreamProjectIdSchema } from "./common.js";
+import {
+  DomainWeightsSchema,
+  DreamProjectIdSchema,
+  PartCategorySchema,
+} from "./common.js";
 
 export const VideoResourceSchema = z.object({
   title: z.string().min(1),
@@ -96,3 +100,11 @@ export const PhaseDefinitionSchema = z.object({
   bossNodeId: z.string().min(1),
 });
 export type PhaseDefinition = z.infer<typeof PhaseDefinitionSchema>;
+
+export const CatalogPartSchema = z.object({
+  sku: z.string().min(1),
+  name: z.string().min(1),
+  category: PartCategorySchema,
+  notes: z.string().default(""),
+});
+export type CatalogPart = z.infer<typeof CatalogPartSchema>;

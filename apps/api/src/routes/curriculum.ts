@@ -31,10 +31,16 @@ export async function registerCurriculumRoutes(
     async (_request, reply) => {
       const now = new Date();
       const { profile, snapshot } = await recomputeAndPersistSnapshot(db, now);
-      const [nodes, progressList] = await Promise.all([
+      const [phaseDocs, nodes, progressList] = await Promise.all([
+        cols.curriculumPhases.find({}).sort({ phase: 1 }).toArray(),
         cols.curriculumNodes.find({}).sort({ phase: 1, order: 1 }).toArray(),
         cols.userProgress.find({}).toArray(),
       ]);
+
+      const phases =
+        phaseDocs.length > 0
+          ? phaseDocs.map(({ _id: _omit, ...rest }) => rest)
+          : PHASES;
 
       const progressMap = new Map(progressList.map((p) => [p._id, p]));
       const sprintQueue = filterFocusedSprintQueue(
@@ -70,7 +76,7 @@ export async function registerCurriculumRoutes(
       });
 
       return reply.send({
-        phases: PHASES,
+        phases,
         nodes: enrichedNodes,
         masterySnapshot: snapshot,
         sprintQueue,

@@ -15,7 +15,7 @@ import {
   Video,
   Wrench,
 } from "lucide-react";
-import { ApiError, curriculumApi, type NodeDetailResponse } from "../api/client";
+import { ApiError, curriculumApi, profileApi, type NodeDetailResponse } from "../api/client";
 import { AssessmentHub } from "../components/testing/AssessmentHub";
 import { TriageAssistantModal } from "../components/triage/TriageAssistantModal";
 import { useBenchContext } from "../context/BenchContext";
@@ -156,12 +156,27 @@ export function LessonWorkspacePage({
     }
   };
 
+  const handleToggleNoHardware = async () => {
+    const nextNoHw = !noHardwareToday;
+    setNoHardwareToday(nextNoHw);
+    try {
+      await profileApi.updateProfile({
+        settings: { hardwareAccessMode: nextNoHw ? "virtual_only" : "hybrid" },
+      });
+      await reloadNodeAndProfile();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setNoHardwareToday(!nextNoHw);
+      }
+    }
+  };
+
   const isEmbeddableSim =
     node.resources.virtualLab.simulator === "wokwi" ||
     node.resources.virtualLab.simulator === "falstad";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/tree"
@@ -171,30 +186,30 @@ export function LessonWorkspacePage({
           Back to Skill Tree
         </Link>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <button
             type="button"
             onClick={() => openCopilot()}
-            className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
           >
-            <Sparkles className="h-4 w-4" />
-            <span>Ask AI about this lab</span>
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Ask AI</span>
           </button>
 
           <button
             type="button"
             onClick={() => setTriageOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
           >
-            <LifeBuoy className="h-4 w-4" />
-            <span>My circuit isn&apos;t working</span>
+            <LifeBuoy className="h-3.5 w-3.5" />
+            <span>Triage</span>
           </button>
 
-          {/* "No Hardware Today" Toggle */}
+          {/* "No Hardware Today" Toggle (persisted to MongoDB) */}
           <button
             type="button"
-            onClick={() => setNoHardwareToday((v) => !v)}
-            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+            onClick={() => void handleToggleNoHardware()}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
               noHardwareToday
                 ? "border-indigo-400/60 bg-indigo-500/20 text-indigo-200"
                 : "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
@@ -202,13 +217,13 @@ export function LessonWorkspacePage({
           >
             {noHardwareToday ? (
               <>
-                <Monitor className="h-4 w-4" />
-                <span>No Hardware Today: Virtual Sandbox ON</span>
+                <Monitor className="h-3.5 w-3.5 shrink-0" />
+                <span>No Hardware Today: Virtual ON</span>
               </>
             ) : (
               <>
-                <Wrench className="h-4 w-4" />
-                <span>Physical Bench Mode (Switch to Virtual)</span>
+                <Wrench className="h-3.5 w-3.5 shrink-0" />
+                <span>Physical Bench Mode (Switch Virtual)</span>
               </>
             )}
           </button>
@@ -223,7 +238,7 @@ export function LessonWorkspacePage({
       />
 
       {/* Node Header Card */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-md bg-cyan-500/15 px-2.5 py-0.5 font-mono text-cyan-300">
             Phase {node.phase} · {node.estimatedHours}h · Weight {node.curriculumWeight}%
@@ -271,8 +286,8 @@ export function LessonWorkspacePage({
         {/* Left 7 cols: Virtual Sandbox OR Physical Bench + Pre-Flight Safety Gate */}
         <div className="min-w-0 space-y-6 lg:col-span-7">
           {noHardwareToday || !node.requiresPhysicalHardware ? (
-            <section className="rounded-2xl border border-indigo-500/40 bg-slate-900/70 p-6">
-              <div className="flex items-center justify-between gap-2">
+            <section className="rounded-2xl border border-indigo-500/40 bg-slate-900/70 p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Monitor className="h-5 w-5 text-indigo-400" />
                   <h2 className="text-base font-semibold text-white">
@@ -291,7 +306,7 @@ export function LessonWorkspacePage({
               </div>
 
               {node.resources.virtualLab.expectedSerialOutput && (
-                <div className="mt-3 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-emerald-300">
+                <div className="mt-3 break-words rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-emerald-300">
                   Expected Serial Output:{" "}
                   {node.resources.virtualLab.expectedSerialOutput}
                 </div>
@@ -303,7 +318,7 @@ export function LessonWorkspacePage({
                     title={`${node.title} Virtual Lab`}
                     src={node.resources.virtualLab.templateUrl}
                     sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                    className="h-[320px] w-full border-0 sm:h-[420px]"
+                    className="h-[280px] w-full border-0 sm:h-[420px]"
                   />
                 </div>
               ) : (
@@ -318,7 +333,7 @@ export function LessonWorkspacePage({
               )}
             </section>
           ) : (
-            <section className="rounded-2xl border border-emerald-500/30 bg-slate-900/70 p-6 space-y-5">
+            <section className="space-y-5 rounded-2xl border border-emerald-500/30 bg-slate-900/70 p-4 sm:p-6">
               <div className="flex items-center gap-2">
                 <Wrench className="h-5 w-5 text-emerald-400" />
                 <h2 className="text-base font-semibold text-white">
@@ -404,7 +419,7 @@ export function LessonWorkspacePage({
           )}
 
           {/* Personal Engineering Notes */}
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+          <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-base font-semibold text-white">
                 Bench Notes &amp; Pinout Reminders
@@ -432,8 +447,8 @@ export function LessonWorkspacePage({
         </div>
 
         {/* Right 5 cols: Resources, JIT C++, Safety Rules, Feynman Rubric */}
-        <div className="min-w-0 space-y-6 lg:col-span-5">
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-4">
+        <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-5">
+          <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
             <h2 className="text-base font-semibold text-white">
               Curated Learning Resources
             </h2>
@@ -498,7 +513,7 @@ export function LessonWorkspacePage({
             onTabChange={(activeTab) => setContextPatch({ activeTab })}
           />
 
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-3">
+          <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
             <h2 className="text-base font-semibold text-white">
               Assessment Specifications &amp; Rubric
             </h2>

@@ -13,8 +13,12 @@ async function main(): Promise<void> {
   await ensureIndexes(db);
 
   const cols = getCollections(db);
-  const existingNodes = await cols.curriculumNodes.countDocuments();
-  if (existingNodes === 0) {
+  const [existingNodes, existingPhases, existingParts] = await Promise.all([
+    cols.curriculumNodes.countDocuments(),
+    cols.curriculumPhases.countDocuments(),
+    cols.partsCatalog.countDocuments(),
+  ]);
+  if (existingNodes === 0 || existingPhases === 0 || existingParts === 0) {
     const res = await seedDatabase(db);
     console.log("Auto-seeded database:", res);
   }

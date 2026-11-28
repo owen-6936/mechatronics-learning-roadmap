@@ -102,3 +102,16 @@ export const DomainWeightsSchema = z
     { message: "domainWeights must sum to 1.0" }
   );
 export type DomainWeights = z.infer<typeof DomainWeightsSchema>;
+
+export const PartCategorySchema = z.enum([
+  "mcu",
+  "power",
+  "switching",
+  "sensor",
+  "actuator",
+  "audio",
+  "tools",
+  "mechanical",
+  "linux",
+]);
+export type PartCategory = z.infer<typeof PartCategorySchema>;
