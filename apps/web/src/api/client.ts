@@ -409,6 +409,24 @@ export const testsApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  mutateDrill: (
+    nodeId: string,
+    mode: "standard" | "hardcore",
+    previousPrompts: string[] = []
+  ) =>
+    request<{
+      nodeId: string;
+      mode: "standard" | "hardcore";
+      seed: string;
+      sessionId: string | null;
+      expiresAt: string | null;
+      scenarioPrompt: string;
+      provider: "local" | "cloud" | "deterministic";
+      drillQuestions: TestSessionResponse["drillQuestions"];
+    }>(`/api/tests/${nodeId}/mutate`, {
+      method: "POST",
+      body: JSON.stringify({ mode, previousPrompts }),
+    }),
   submitSchematic: (nodeId: string, selectedHotspotIds: string[]) =>
     request<TestOutcomeResponse>(`/api/tests/${nodeId}/schematic`, {
       method: "POST",

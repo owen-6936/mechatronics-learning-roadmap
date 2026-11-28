@@ -4,6 +4,7 @@ import type { Db } from "mongodb";
 import { z } from "zod";
 import {
   generateConceptDrill,
+  generateMutatedConceptDrill,
   getCppChallenge,
   getRemedialDrillForTag,
   getSchematicAuditSpec,
@@ -12,6 +13,7 @@ import {
   gradeSchematicAudit,
   isRetakeLocked,
   recordRemedialDrillCompletion,
+  type DrillQuestion,
   type EngineeringLog,
 } from "@mechatronics/domain";
 import { requireAuth } from "../auth/authPlugin.js";
@@ -62,11 +64,18 @@ const RemedialSubmitSchema = z.object({
   answerOptionId: z.string().min(1),
 });
 
+const MutateDrillSchema = z.object({
+  mode: z.enum(["standard", "hardcore"]).default("standard"),
+  previousPrompts: z.array(z.string()).max(10).default([]),
+});
+
 interface ExamSessionDoc {
   _id: string;
   nodeId: string;
   mode: "standard" | "hardcore";
   seed: string;
+  customQuestions?: DrillQuestion[];
+  scenarioPrompt?: string;
   startedAt: string;
   expiresAt: string;
   completed: boolean;
@@ -114,6 +123,14 @@ export async function registerTestRoutes(
           ? new Date(now.getTime() + 10 * 60 * 1000).toISOString()
           : null;
 
+      const savedMutatedSession = customSeed
+        ? await examSessions.findOne({
+            nodeId,
+            seed,
+            customQuestions: { $exists: true },
+          })
+        : null;
+
       let sessionId: string | null = null;
       if (mode === "hardcore" && expiresAt) {
         sessionId = randomUUID();
@@ -122,13 +139,25 @@ export async function registerTestRoutes(
           nodeId,
           mode,
           seed,
+          ...(savedMutatedSession?.customQuestions
+            ? { customQuestions: savedMutatedSession.customQuestions }
+            : {}),
+          ...(savedMutatedSession?.scenarioPrompt
+            ? { scenarioPrompt: savedMutatedSession.scenarioPrompt }
+            : {}),
           startedAt: now.toISOString(),
           expiresAt,
           completed: false,
         });
       }
 
-      const drillQuestions = generateConceptDrill(node, seed, mode).map(
+      const rawQuestions =
+        savedMutatedSession?.customQuestions &&
+        savedMutatedSession.customQuestions.length > 0
+          ? savedMutatedSession.customQuestions
+          : generateConceptDrill(node, seed, mode);
+
+      const drillQuestions = rawQuestions.map(
         ({ expectedOptionId: _o, expectedNumber: _n, ...pub }) => pub
       );
       const schematicAudit = getSchematicAuditSpec(node);
@@ -183,6 +212,66 @@ export async function registerTestRoutes(
   );
 
   app.post<{ Params: { nodeId: string } }>(
+    "/api/tests/:nodeId/mutate",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const { nodeId } = request.params;
+      const body = MutateDrillSchema.parse(request.body ?? {});
+      const now = new Date();
+
+      const node = await cols.curriculumNodes.findOne({ _id: nodeId });
+      if (!node) {
+        return reply.code(404).send({ error: "Curriculum node not found" });
+      }
+
+      const seed = `mut-${randomUUID().slice(0, 8)}`;
+      const expiresAt = new Date(
+        now.getTime() + (body.mode === "hardcore" ? 10 * 60 * 1000 : 24 * 60 * 60 * 1000)
+      ).toISOString();
+
+      const mutated = aiProvider
+        ? await aiProvider.generateMutatedDrills({
+            node,
+            seed,
+            mode: body.mode,
+            previousPrompts: body.previousPrompts,
+          })
+        : {
+            ...generateMutatedConceptDrill(node, seed, body.mode),
+            provider: "deterministic" as const,
+          };
+
+      const sessionDocId = randomUUID();
+      await examSessions.insertOne({
+        _id: sessionDocId,
+        nodeId,
+        mode: body.mode,
+        seed,
+        customQuestions: mutated.questions,
+        scenarioPrompt: mutated.scenarioPrompt,
+        startedAt: now.toISOString(),
+        expiresAt,
+        completed: false,
+      });
+
+      const drillQuestions = mutated.questions.map(
+        ({ expectedOptionId: _o, expectedNumber: _n, ...pub }) => pub
+      );
+
+      return reply.send({
+        nodeId,
+        mode: body.mode,
+        seed,
+        sessionId: body.mode === "hardcore" ? sessionDocId : null,
+        expiresAt: body.mode === "hardcore" ? expiresAt : null,
+        scenarioPrompt: mutated.scenarioPrompt,
+        provider: mutated.provider,
+        drillQuestions,
+      });
+    }
+  );
+
+  app.post<{ Params: { nodeId: string } }>(
     "/api/tests/:nodeId/concept",
     { preHandler: [requireAuth] },
     async (request, reply) => {
@@ -222,7 +311,15 @@ export async function registerTestRoutes(
         );
       }
 
-      const questions = generateConceptDrill(node, body.seed, body.mode);
+      const savedMutated = await examSessions.findOne({
+        nodeId,
+        seed: body.seed,
+        customQuestions: { $exists: true },
+      });
+      const questions =
+        savedMutated?.customQuestions && savedMutated.customQuestions.length > 0
+          ? savedMutated.customQuestions
+          : generateConceptDrill(node, body.seed, body.mode);
       const graded = gradeConceptDrill(node, questions, body.answers, body.mode);
 
       const outcome = await recordTestOutcome(db, {
@@ -419,7 +516,14 @@ export async function registerTestRoutes(
         now,
       });
 
-      return reply.send({ feynman: feynmanRes, ...outcome });
+      return reply.send({
+        score: feynmanRes.score,
+        passed: feynmanRes.passed,
+        magicSmokeTriggered: false,
+        mistakeTags: feynmanRes.missingConcepts,
+        feynman: feynmanRes,
+        ...outcome,
+      });
     }
   );
 
@@ -578,7 +682,14 @@ export async function registerTestRoutes(
         now,
       });
 
-      return reply.send({ logEntry, ...outcome });
+      return reply.send({
+        score: 100,
+        passed: true,
+        magicSmokeTriggered: false,
+        mistakeTags: [],
+        logEntry,
+        ...outcome,
+      });
     }
   );
 
