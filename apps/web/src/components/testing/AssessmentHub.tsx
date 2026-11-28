@@ -163,7 +163,9 @@ export function AssessmentHub({
         return {
           questionId: q.id,
           ...(a?.selectedOptionId ? { selectedOptionId: a.selectedOptionId } : {}),
-          ...(a?.numericValue !== undefined && a.numericValue !== ""
+          ...(a?.numericValue !== undefined &&
+          a.numericValue.trim() !== "" &&
+          Number.isFinite(Number(a.numericValue))
             ? { numericValue: Number(a.numericValue) }
             : {}),
         };
@@ -171,7 +173,7 @@ export function AssessmentHub({
       const res = await testsApi.submitConcept(node._id, {
         mode,
         seed: session.seed,
-        sessionId: session.sessionId,
+        ...(session.sessionId ? { sessionId: session.sessionId } : {}),
         answers: payloadAnswers,
       });
       await handleOutcome(res);
