@@ -21,7 +21,11 @@ ENV NODE_ENV=production
 ENV PORT=4000
 ENV HOST=0.0.0.0
 
-RUN addgroup -S app && adduser -S app -G app && mkdir -p /app/uploads && chown -R app:app /app
+RUN apk add --no-cache g++ \
+  && addgroup -S app && adduser -S app -G app \
+  && mkdir -p /app/uploads /opt/grader && chown -R app:app /app
+
+COPY docker/cpp-grader/esp_mock.hpp /opt/grader/esp_mock.hpp
 
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/packages/domain/package.json ./packages/domain/

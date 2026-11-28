@@ -36,7 +36,7 @@ All `/api/*` endpoints except `/api/health` and `/api/auth/login` require a vali
 
 | Method | Path | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/curriculum` | Returns `phases`, all 30 enriched `nodes` (progress, live FSRS retrievability, BOM status, sprint flag), `masterySnapshot`, and `sprintQueue`. |
+| `GET` | `/api/curriculum` | Returns `phases`, all 34 enriched `nodes` (progress, live FSRS retrievability, BOM status, sprint flag), `masterySnapshot`, and `sprintQueue`. |
 | `GET` | `/api/curriculum/:nodeId` | Returns detailed node definition, progress, prerequisite statuses, and BOM readiness. |
 | `PATCH` | `/api/progress/:nodeId/notes` | Body `{ notes }`. Saves persistent engineering notes on a node. |
 | `POST` | `/api/progress/:nodeId/preflight` | Body `{ checkedIds }`. Validates all `preFlightSafetyChecks` on high-current nodes and marks `preFlightCompleted: true`. |
@@ -50,7 +50,7 @@ All `/api/*` endpoints except `/api/health` and `/api/auth/login` require a vali
 | `GET` | `/api/tests/:nodeId/session?mode=standard\|hardcore` | Returns drill questions, schematic audit hotspots, C++ challenge, virtual lab config, Feynman rubric, and active retake lock. |
 | `POST` | `/api/tests/:nodeId/concept` | Grades standard or timed Hardcore concept/numeric drills; applies Magic Smoke / failure rollback / Retake Lock. |
 | `POST` | `/api/tests/:nodeId/schematic` | Grades interactive SVG schematic audit; enforces Instant-Fail Magic Smoke (`0%`) if safety-critical fault missed. |
-| `POST` | `/api/tests/:nodeId/cpp` | Compiles and tests C++ firmware fixes inside isolated `mechatronics-cpp-grader:latest` Docker `g++` container. |
+| `POST` | `/api/tests/:nodeId/cpp` | Compiles and tests C++ firmware fixes inside isolated `mechatronics-cpp-grader:latest` Docker `g++` container or native `g++` sandbox fallback on Render. |
 | `POST` | `/api/tests/:nodeId/virtual-lab` | Verifies Wokwi serial output + `diagram.json` parts/connections or simulator deliverable checklist. |
 | `POST` | `/api/tests/:nodeId/feynman` | Evaluates 2–3 sentence explanation deterministically against node rubric (`feynmanPassed` -> `mastered`). |
 | `POST` | `/api/tests/:nodeId/remedial` | Submits targeted remedial drill; 3 passes unlock Zero-Spam Retake Lock early. |
@@ -96,4 +96,4 @@ All `/api/*` endpoints except `/api/health` and `/api/auth/login` require a vali
 | `PUT` | `/api/manage/phases/:phase` | Updates Phase `0..7` metadata (`title`, `subtitle`, `goal`, `targetHoursRange`, `hardwareModeLabel`, `unlocksSummary`). |
 | `PUT` | `/api/manage/parts/:sku` | Upserts a hardware part into MongoDB `parts_catalog`. |
 | `DELETE` | `/api/manage/parts/:sku` | Removes a hardware part from MongoDB `parts_catalog`. |
-| `POST` | `/api/manage/reset-defaults` | Restores the built-in 30 modules, 8 phases, and 22 parts without erasing user progress, inventory, or notes. |
+| `POST` | `/api/manage/reset-defaults` | Restores the built-in 34 modules, 8 phases, and 24 parts without erasing user progress, inventory, or notes. |

@@ -1,0 +1,219 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { FastifyInstance } from "fastify";
+import type { Db, MongoClient } from "mongodb";
+import { CURRICULUM_NODES, getCppChallenge } from "@mechatronics/domain";
+import { buildApp } from "../src/app.js";
+import { hashPassword } from "../src/auth/password.js";
+import { loadEnv } from "../src/config/env.js";
+import { connectMongo, ensureIndexes, getCollections } from "../src/db/mongo.js";
+import { seedDatabase } from "../src/db/seed.js";
+import {
+  runCppInNativeSandbox,
+  validateSafeCppSubmission,
+} from "../src/services/cppSandboxRunner.js";
+
+describe("Milestone 9: Native C++ Grader Fallback, Real Remedial Drills & CMS Drill Overrides", () => {
+  let client: MongoClient;
+  let db: Db;
+  let app: FastifyInstance;
+  let authCookie = "";
+
+  const testPassword = "m9-test-password-123";
+  const testDbName = "mechatronics_test_m9";
+
+  beforeAll(async () => {
+    const env = loadEnv({
+      NODE_ENV: "test",
+      CORS_ORIGIN: "http://localhost:5173",
+      MONGODB_URI:
+        process.env.MONGODB_URI ??
+        "mongodb://localhost:27017/mechatronics_test_m9",
+      MONGODB_DB_NAME: testDbName,
+      APP_PASSWORD_HASH: hashPassword(testPassword),
+      JWT_SECRET: "test-jwt-secret-at-least-32-chars-long",
+    });
+
+    const conn = await connectMongo(env.MONGODB_URI, env.MONGODB_DB_NAME);
+    client = conn.client;
+    db = conn.db;
+
+    await db.dropDatabase();
+    await ensureIndexes(db);
+    await seedDatabase(db);
+
+    app = await buildApp({ env, db });
+    await app.ready();
+
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { password: testPassword },
+    });
+    const rawSetCookie = loginRes.headers["set-cookie"];
+    const first = Array.isArray(rawSetCookie) ? rawSetCookie[0] : rawSetCookie;
+    authCookie = String(first).split(";")[0];
+  });
+
+  afterAll(async () => {
+    if (app) await app.close();
+    if (db) await db.dropDatabase();
+    if (client) await client.close();
+  });
+
+  it("validates dangerous C++ patterns and executes g++ native sandbox fallback without Docker", async () => {
+    expect(validateSafeCppSubmission(`system("rm -rf /");`)).not.toBeNull();
+    expect(validateSafeCppSubmission(`#include <fstream>\n`)).not.toBeNull();
+    expect(
+      validateSafeCppSubmission(`#include <cstdint>\nint ok() { return 1; }`)
+    ).toBeNull();
+
+    const periphChallenge = getCppChallenge("node_p2_peripherals");
+    expect(periphChallenge).not.toBeNull();
+
+    // Buggy starter code fails checks in native g++ sandbox
+    const failRes = await runCppInNativeSandbox(
+      periphChallenge!.starterCode,
+      periphChallenge!.harnessCpp
+    );
+    expect(failRes.available).toBe(true);
+    expect(failRes.compiled).toBe(true);
+    expect(failRes.passed).toBe(false);
+    expect(failRes.mistakeTags.length).toBeGreaterThan(0);
+
+    // Fixed firmware solution passes all checks in native g++ sandbox
+    const fixedPeriphCode = `
+#include <cstdint>
+inline uint16_t adcRawToMv(uint16_t raw, uint16_t vrefMv) {
+  uint32_t clamped = raw > 4095u ? 4095u : raw;
+  return static_cast<uint16_t>((clamped * static_cast<uint32_t>(vrefMv)) / 4095u);
+}
+`;
+    const passRes = await runCppInNativeSandbox(
+      fixedPeriphCode,
+      periphChallenge!.harnessCpp
+    );
+    expect(passRes.available).toBe(true);
+    expect(passRes.compiled).toBe(true);
+    expect(passRes.passed).toBe(true);
+    expect(passRes.score).toBe(100);
+  }, 30000);
+
+  it("serves 34 modules, 24 parts, Phase 7 isOptionalTrack, and genuine 3-option remedial drills on retake lock", async () => {
+    const currRes = await app.inject({
+      method: "GET",
+      url: "/api/curriculum",
+      headers: { cookie: authCookie },
+    });
+    expect(currRes.statusCode).toBe(200);
+    const curr = currRes.json();
+    expect(curr.nodes).toHaveLength(34);
+    expect(curr.phases.find((p: { phase: number }) => p.phase === 7).isOptionalTrack).toBe(true);
+
+    // Trigger Magic Smoke retake lock on MOSFET switching node
+    const smokeRes = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p1_mosfet_switching/schematic",
+      headers: { cookie: authCookie },
+      payload: { selectedHotspotIds: ["hs_gate_pulldown"] },
+    });
+    expect(smokeRes.statusCode).toBe(200);
+    expect(smokeRes.json().magicSmokeTriggered).toBe(true);
+
+    // Session now exposes remedialDrill without leaking expectedOptionId
+    const lockedSession = await app.inject({
+      method: "GET",
+      url: "/api/tests/node_p1_mosfet_switching/session",
+      headers: { cookie: authCookie },
+    });
+    expect(lockedSession.statusCode).toBe(200);
+    const sBody = lockedSession.json();
+    expect(sBody.locked).toBe(true);
+    expect(sBody.remedialDrill).not.toBeNull();
+    expect(sBody.remedialDrill.options).toHaveLength(3);
+    expect(sBody.remedialDrill.expectedOptionId).toBeUndefined();
+
+    // Submitting wrong distractor fails remediation and keeps retake lock active
+    const wrongRem = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p1_mosfet_switching/remedial",
+      headers: { cookie: authCookie },
+      payload: {
+        tag: sBody.remedialDrill.tag,
+        answerOptionId: "distractor_1",
+      },
+    });
+    expect(wrongRem.statusCode).toBe(200);
+    expect(wrongRem.json().passed).toBe(false);
+    expect(wrongRem.json().unlocked).toBe(false);
+    expect(wrongRem.json().explanation).toBeTruthy();
+
+    // Submitting correct root-cause fix 3 times unlocks the retake lock early
+    for (let i = 0; i < 3; i++) {
+      const okRem = await app.inject({
+        method: "POST",
+        url: "/api/tests/node_p1_mosfet_switching/remedial",
+        headers: { cookie: authCookie },
+        payload: {
+          tag: sBody.remedialDrill.tag,
+          answerOptionId: "root_cause_fix",
+        },
+      });
+      expect(okRem.statusCode).toBe(200);
+      expect(okRem.json().passed).toBe(true);
+      if (i === 2) {
+        expect(okRem.json().unlocked).toBe(true);
+      }
+    }
+  });
+
+  it("persists CMS drillBank overrides on MongoDB nodes and serves them live in test sessions", async () => {
+    const protectionNode = structuredClone(
+      CURRICULUM_NODES.find((n) => n._id === "node_p1_power_protection")!
+    );
+    protectionNode.drillBank = [
+      {
+        id: "cms_m9_override_1",
+        kind: "mcq",
+        prompt: "Why use an ideal-diode controller over a standard Schottky above 3A?",
+        options: [
+          { id: "a", label: "Milliohm RDS(on) cuts I2R heat loss by >5x" },
+          { id: "b", label: "Ideal diodes double the input voltage" },
+          { id: "c", label: "Schottky diodes cannot pass DC current" },
+        ],
+        expectedOptionId: "a",
+        mistakeTag: "reverse_polarity_drop",
+        explanation: "Active FET ideal-diode controllers drop tens of mV vs ~0.5V.",
+      },
+    ];
+
+    const putRes = await app.inject({
+      method: "PUT",
+      url: "/api/manage/nodes/node_p1_power_protection",
+      headers: { cookie: authCookie },
+      payload: protectionNode,
+    });
+    expect(putRes.statusCode).toBe(200);
+
+    const sessRes = await app.inject({
+      method: "GET",
+      url: "/api/tests/node_p1_power_protection/session",
+      headers: { cookie: authCookie },
+    });
+    expect(sessRes.statusCode).toBe(200);
+    const questions = sessRes.json().drillQuestions;
+    expect(
+      questions.some(
+        (q: { id: string; prompt: string }) =>
+          q.id === "cms_m9_override_1" &&
+          q.prompt.includes("ideal-diode controller")
+      )
+    ).toBe(true);
+
+    // Check collection directly to confirm MongoDB persistence
+    const cols = getCollections(db);
+    const saved = await cols.curriculumNodes.findOne({
+      _id: "node_p1_power_protection",
+    });
+    expect(saved?.drillBank).toHaveLength(1);
+  });
+});

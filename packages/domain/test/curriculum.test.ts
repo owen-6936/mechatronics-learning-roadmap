@@ -8,9 +8,9 @@ import {
 } from "../src/index.js";
 
 describe("Curriculum Seed Invariants", () => {
-  it("validates all 8 phases and 30 curriculum nodes against Zod schemas", () => {
+  it("validates all 8 phases and 34 curriculum nodes against Zod schemas", () => {
     expect(PHASES).toHaveLength(8);
-    expect(CURRICULUM_NODES).toHaveLength(30);
+    expect(CURRICULUM_NODES).toHaveLength(34);
 
     for (const phase of PHASES) {
       expect(() => PhaseDefinitionSchema.parse(phase)).not.toThrow();

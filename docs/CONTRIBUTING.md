@@ -1,43 +1,37 @@
 # Contributing, Branching & Release Workflow
 
-This repository follows a **feature-branch → Pull Request → `main` → `release/vX.Y.Z`** workflow so every roadmap milestone is independently reviewed, CI-verified, and cleanly versioned.
+This repository follows a clean **Git Flow (`feat/*` / `fix/*` → `develop` → `release/vX.Y.Z` → `main`)** so `main` stays clean, tagged, and backed by verified Render + Vercel deployments.
 
 ---
 
 ## 1. Branching Model
 
-| Branch Pattern | Purpose | Target |
+| Branch Pattern | Purpose | Flows Into |
 | :--- | :--- | :--- |
-| `main` | Always green, deployable integration branch | Protected (merge via PR) |
-| `feat/milestone-N-<slug>` | Milestone or feature implementation branches | PR into `main` |
-| `fix/<slug>` | Bug fixes or hotfixes | PR into `main` (and cherry-pick to active `release/*` if needed) |
-| `release/vX.Y.Z` | Stabilized release snapshots (e.g., `release/v0.1.0`, `release/v0.2.0`) | Tagged `vX.Y.Z` |
-
-### Milestone Branches
-All 7 spec milestones (`feat/milestone-1-*` through `feat/milestone-7-*`) are merged into `main` via `--no-ff` merges with stabilized `release/v0.1.0` through `release/v1.0.0` snapshots.
+| `main` | Clean, production-verified, tagged snapshots only | Protected (promoted automatically by `cd.yml`) |
+| `develop` | Integration branch for passing features and bug fixes | PR into `release/vX.Y.Z` |
+| `feat/<slug>` / `fix/<slug>` | Feature milestones and bug fixes | PR into `develop` |
+| `release/vX.Y.Z` | Release candidate branch that triggers production deploy | Automatically merged into `main` & tagged `vX.Y.Z` |
 
 ---
 
-## 2. Connecting to GitHub & Release-Driven Promotion
+## 2. Automated CI → Release Deploy → Promote Flow
 
-Once you create an empty repository on GitHub and configure Render + Vercel secrets (see [`DEPLOYMENT.md`](DEPLOYMENT.md)):
+1. **Develop Features & Fixes**:
+   - Branch from `develop`: `git checkout -b feat/my-feature develop`.
+   - Open a PR into `develop`. **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs `pnpm build`, `pnpm typecheck`, `pnpm test`, Playwright E2E, and idempotent DB seeding on PRs and pushes to `develop`.
+2. **Cut or Open a Release PR**:
+   - When `develop` is green and ready to ship, open a PR from `develop` into `release/vX.Y.Z` (e.g., `release/v1.1.0`).
+   - Once CI passes on the PR and it is merged into `release/vX.Y.Z`:
+     - **CI** completes on `release/vX.Y.Z`.
+     - **CD** ([`.github/workflows/cd.yml`](../.github/workflows/cd.yml)) automatically runs:
+       1. Deploys `apps/api` on Render and verifies `/api/health`.
+       2. Deploys `apps/web` on Vercel and verifies `WEB_URL`.
+       3. Only after both live checks succeed does `cd.yml` merge (`--no-ff`) `release/vX.Y.Z` into `main`, push tag `vX.Y.Z`, and sync Render's tracked branch back to `main`.
+3. **GitHub Release Notes**:
+   - Pushing tag `vX.Y.Z` triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml) to publish the GitHub Release.
 
-```bash
-git remote add origin https://github.com/<your-username>/mechatronics-learning-roadmap.git
-git push -u origin main
-git push -u origin release/v1.0.0
-```
-
-### Release-First Deploy & Promote Flow
-1. Cut or push a release branch `release/vX.Y.Z` (for example `release/v1.0.0` or future `release/v1.1.0`).
-2. **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs automatically on `release/v*` (`pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`, and `pnpm db:seed`).
-3. Once CI succeeds, **CD** ([`.github/workflows/cd.yml`](../.github/workflows/cd.yml)) deploys the release branch:
-   - Deploys `apps/api` to Render and verifies `/api/health`.
-   - Deploys `apps/web` to Vercel and verifies `WEB_URL`.
-   - Only after both deployments succeed does `cd.yml` merge `release/vX.Y.Z` into `main` (`--no-ff`) and push tag `vX.Y.Z`.
-4. Pushing tag `vX.Y.Z` triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml) to publish the GitHub Release notes.
-
-*(You can also trigger `cd.yml` manually from GitHub Actions → **Run workflow** for any `release/v*` branch.)*
+*(You can also trigger `cd.yml` manually from GitHub Actions → **Run workflow** for any `release/v*` branch or `main`.)*
 
 ---
 
@@ -48,6 +42,7 @@ docker compose up -d
 pnpm build
 pnpm typecheck
 pnpm test
-pnpm db:seed
+pnpm test:e2e
 ```
+
 Never commit `.env` or `uploads/` (both are listed in `.gitignore`).

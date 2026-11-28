@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   generateConceptDrill,
   getCppChallenge,
+  getRemedialDrillForTag,
   getSchematicAuditSpec,
   gradeConceptDrill,
   gradeFeynmanDeterministic,
@@ -133,7 +134,11 @@ export async function registerTestRoutes(
         y: h.y,
         description: h.description,
       }));
-      const cpp = getCppChallenge(nodeId);
+      const cpp = getCppChallenge(node);
+      const nextTag = progress.retakeLock?.requiredRemedialTags[0] ?? "safety_remediation";
+      const remedialDrill = locked
+        ? getRemedialDrillForTag(node, nextTag, seed)
+        : null;
 
       return reply.send({
         nodeId,
@@ -143,6 +148,13 @@ export async function registerTestRoutes(
         expiresAt,
         locked,
         retakeLock: progress.retakeLock,
+        remedialDrill: remedialDrill
+          ? {
+              tag: remedialDrill.tag,
+              prompt: remedialDrill.prompt,
+              options: remedialDrill.options,
+            }
+          : null,
         drillQuestions,
         schematicAudit: {
           ...schematicAudit,
@@ -289,7 +301,7 @@ export async function registerTestRoutes(
         cols.curriculumNodes.findOne({ _id: nodeId }),
         cols.userProgress.findOne({ _id: nodeId }),
       ]);
-      const challenge = getCppChallenge(nodeId);
+      const challenge = getCppChallenge(node ?? nodeId);
       if (!node || !progress || !challenge) {
         return reply.code(404).send({ error: "C++ challenge not found" });
       }
@@ -422,7 +434,8 @@ export async function registerTestRoutes(
         return reply.code(404).send({ error: "Curriculum node not found" });
       }
 
-      const passed = body.answerOptionId === "root_cause_fix";
+      const drill = getRemedialDrillForTag(node, body.tag);
+      const passed = body.answerOptionId === drill.expectedOptionId;
       await cols.testAttempts.insertOne({
         nodeId,
         testType: "remedial_drill",
@@ -448,6 +461,7 @@ export async function registerTestRoutes(
 
       return reply.send({
         passed,
+        explanation: drill.explanation,
         retakeLock: nextLock,
         unlocked: nextLock === null,
         progress: updated,

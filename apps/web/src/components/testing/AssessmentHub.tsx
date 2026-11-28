@@ -64,6 +64,8 @@ export function AssessmentHub({
   const [answers, setAnswers] = useState<
     Record<string, { selectedOptionId?: string; numericValue?: string }>
   >({});
+  const [remedialChoice, setRemedialChoice] = useState("");
+  const [remedialFeedback, setRemedialFeedback] = useState<string | null>(null);
 
   // Schematic audit state
   const [selectedHotspots, setSelectedHotspots] = useState<string[]>([]);
@@ -95,6 +97,7 @@ export function AssessmentHub({
       const s = await testsApi.getSession(node._id, nextMode);
       setSession(s);
       setAnswers({});
+      setRemedialChoice("");
       setSelectedHotspots([]);
       if (s.cppChallenge) {
         setCppCode(s.cppChallenge.starterCode);
@@ -115,6 +118,8 @@ export function AssessmentHub({
     setOutcome(null);
     setFeynmanText("");
     setMutatedScenario(null);
+    setRemedialChoice("");
+    setRemedialFeedback(null);
     void loadSession(mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node._id, mode]);
@@ -260,14 +265,35 @@ export function AssessmentHub({
 
   const handleRemedialStep = async () => {
     const tag =
-      session?.retakeLock?.requiredRemedialTags[0] ?? "safety_remediation";
+      session?.remedialDrill?.tag ??
+      session?.retakeLock?.requiredRemedialTags[0] ??
+      "safety_remediation";
+    const chosenId = session?.remedialDrill
+      ? remedialChoice
+      : "root_cause_fix";
+    if (!chosenId) return;
+
     setSubmitting(true);
     setErrorMsg(null);
+    setRemedialFeedback(null);
     try {
-      await testsApi.submitRemedial(node._id, tag, "root_cause_fix");
+      const res = await testsApi.submitRemedial(node._id, tag, chosenId);
       await onUpdated();
       const fresh = await testsApi.getSession(node._id, mode);
       setSession(fresh);
+      setRemedialChoice("");
+      if (!res.passed) {
+        setRemedialFeedback(
+          res.explanation ??
+            "Not quite — re-read the engineering root cause before trying again."
+        );
+      } else {
+        setRemedialFeedback(
+          res.unlocked
+            ? `Remediation verified (${res.explanation ?? "root cause confirmed"}). Retake lock cleared!`
+            : `Step passed: ${res.explanation ?? "Root cause verified."}`
+        );
+      }
     } catch (err) {
       handleApiFailure(err);
     } finally {
@@ -315,7 +341,12 @@ export function AssessmentHub({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {mode === "hardcore" && (
+            <span className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-rose-200">
+              Hardcore: Extra Edge-Case + 85% Pass
+            </span>
+          )}
           <button
             type="button"
             onClick={() =>
@@ -380,13 +411,47 @@ export function AssessmentHub({
             <span className="font-mono">
               {session.retakeLock.requiredRemedialTags.join(", ")}
             </span>
-            . Complete 3 root-cause remediation checks to unlock early:
+            . Complete {session.retakeLock.requiredCount} root-cause remediation
+            checks to unlock early:
           </p>
+
+          {session.remedialDrill && (
+            <div className="mt-3 space-y-2 rounded-lg border border-rose-500/30 bg-slate-950/70 p-3">
+              <div className="font-semibold text-amber-200">
+                {session.remedialDrill.prompt}
+              </div>
+              <div className="space-y-1.5">
+                {session.remedialDrill.options.map((opt) => (
+                  <label
+                    key={opt.id}
+                    className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-800 bg-slate-900/70 p-2 hover:border-amber-400/50"
+                  >
+                    <input
+                      type="radio"
+                      name={`remedial_${session.remedialDrill?.tag}`}
+                      value={opt.id}
+                      checked={remedialChoice === opt.id}
+                      onChange={() => setRemedialChoice(opt.id)}
+                      className="mt-0.5 accent-amber-400"
+                    />
+                    <span className="text-slate-200">{opt.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {remedialFeedback && (
+            <div className="mt-2.5 rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-2 text-[11px] text-amber-100">
+              {remedialFeedback}
+            </div>
+          )}
+
           <button
             type="button"
-            disabled={submitting}
+            disabled={submitting || (Boolean(session.remedialDrill) && !remedialChoice)}
             onClick={() => void handleRemedialStep()}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-slate-950 hover:bg-amber-300"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Complete Targeted Remedial Drill (

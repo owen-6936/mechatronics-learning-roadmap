@@ -100,7 +100,7 @@ describe("Milestone 6: JSON Bench Backup Export & Idempotent Import", () => {
     expect(exportRes.statusCode).toBe(200);
     const snapshot = exportRes.json();
     expect(snapshot.schemaVersion).toBe(1);
-    expect(snapshot.userProgress).toHaveLength(30);
+    expect(snapshot.userProgress).toHaveLength(34);
     expect(snapshot.engineeringLogs).toHaveLength(1);
 
     // Mutate snapshot fields & clear logs locally to test restore
@@ -120,7 +120,7 @@ describe("Milestone 6: JSON Bench Backup Export & Idempotent Import", () => {
       payload: snapshot,
     });
     expect(importFirst.statusCode).toBe(200);
-    expect(importFirst.json().imported.progressCount).toBe(30);
+    expect(importFirst.json().imported.progressCount).toBe(34);
     expect(importFirst.json().imported.logsCount).toBe(1);
     expect(importFirst.json().profile.displayName).toBe("Owen Restored");
     expect(importFirst.json().profile.settings.dailyGoalMinutes).toBe(90);
