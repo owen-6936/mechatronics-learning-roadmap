@@ -1,5 +1,7 @@
 # ESP32-S3 Mechatronics Mastery Platform
 
+<img src="apps/web/public/pwa-maskable-512x512.png" alt="ESP32-S3 Mechatronics Mastery" width="128" height="128" style="display:block;margin:auto; margin-bottom:1rem;">
+
 A single-user, multi-device-synced gamified learning platform designed to eliminate tutorial hell, hardware paralysis, and silent circuit failures across an 8-phase (~180–220 hour) ESP32-S3 mechatronics curriculum.
 
 Spec source: [ESP32-S3 Mechatronics Learning Roadmap - Google Gemini.pdf](ESP32-S3%20Mechatronics%20Learning%20Roadmap%20-%20Google%20Gemini.pdf)
