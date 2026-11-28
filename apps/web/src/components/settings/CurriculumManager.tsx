@@ -8,6 +8,7 @@ import {
   type CurriculumNode,
   type DomainKey,
   type DreamProjectId,
+  type DrillQuestion,
   type NodeTestSpec,
   type PartCategory,
   type PhaseDefinition,
@@ -519,7 +520,7 @@ export function CurriculumManager({
       }
       setConfirmResetDefaults(false);
       setSuccessMsg(
-        "Restored default 30 curriculum modules, 8 phases, and 22 parts (user progress & notes preserved)."
+        `Restored default ${res.nodes.length} curriculum modules, ${res.phases.length} phases, and ${res.parts.length} parts (user progress & notes preserved).`
       );
       if (onCurriculumMutated) await onCurriculumMutated();
     } catch (err) {
@@ -796,7 +797,7 @@ export function CurriculumManager({
                     <input
                       type="number"
                       min={0.5}
-                      step="0.5"
+                      step="any"
                       value={draftNode.estimatedHours}
                       onChange={(e) =>
                         setDraftNode({
@@ -816,7 +817,7 @@ export function CurriculumManager({
                       <input
                         type="number"
                         min={0.5}
-                        step="0.5"
+                        step="any"
                         aria-label="Curriculum Weight"
                         value={draftNode.curriculumWeight}
                         onChange={(e) =>
@@ -1570,6 +1571,158 @@ export function CurriculumManager({
                       />
                     </div>
                   ))}
+
+                  {/* Optional Custom DrillBank Override stored in MongoDB */}
+                  <details className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
+                    <summary className="cursor-pointer font-semibold text-cyan-300">
+                      Custom Concept Drill Questions Override (
+                      {draftNode.drillBank?.length ?? 0})
+                    </summary>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Leave empty to use built-in curriculum drills, or add custom
+                      MCQs here to override what appears in 5-Tier Testing.
+                    </p>
+                    <div className="mt-2.5 space-y-2.5">
+                      {(draftNode.drillBank ?? []).map((dq, dIdx) => (
+                        <div
+                          key={`${dq.id}_${dIdx}`}
+                          className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[11px] text-slate-400">
+                              {dq.id} · {dq.kind}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = (draftNode.drillBank ?? []).filter(
+                                  (_, i) => i !== dIdx
+                                );
+                                setDraftNode({
+                                  ...draftNode,
+                                  drillBank: next.length > 0 ? next : undefined,
+                                });
+                              }}
+                              className="text-rose-400 hover:text-rose-300"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            value={dq.prompt}
+                            onChange={(e) => {
+                              const next = [...(draftNode.drillBank ?? [])];
+                              next[dIdx] = { ...next[dIdx], prompt: e.target.value };
+                              setDraftNode({ ...draftNode, drillBank: next });
+                            }}
+                            placeholder="Question prompt"
+                            className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-white"
+                          />
+                          <div className="grid gap-1.5 sm:grid-cols-3">
+                            {(dq.options ?? []).map((opt, oIdx) => (
+                              <input
+                                key={opt.id}
+                                type="text"
+                                value={opt.label}
+                                onChange={(e) => {
+                                  const next = [...(draftNode.drillBank ?? [])];
+                                  const nextOpts = [...(next[dIdx].options ?? [])];
+                                  nextOpts[oIdx] = {
+                                    ...nextOpts[oIdx],
+                                    label: e.target.value,
+                                  };
+                                  next[dIdx] = {
+                                    ...next[dIdx],
+                                    options: nextOpts,
+                                  };
+                                  setDraftNode({ ...draftNode, drillBank: next });
+                                }}
+                                placeholder={`Option ${opt.id}`}
+                                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
+                              />
+                            ))}
+                          </div>
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            <select
+                              value={dq.expectedOptionId ?? "a"}
+                              onChange={(e) => {
+                                const next = [...(draftNode.drillBank ?? [])];
+                                next[dIdx] = {
+                                  ...next[dIdx],
+                                  expectedOptionId: e.target.value,
+                                };
+                                setDraftNode({ ...draftNode, drillBank: next });
+                              }}
+                              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-white"
+                            >
+                              {(dq.options ?? []).map((opt) => (
+                                <option key={opt.id} value={opt.id}>
+                                  Correct: {opt.id}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="text"
+                              value={dq.mistakeTag}
+                              onChange={(e) => {
+                                const next = [...(draftNode.drillBank ?? [])];
+                                next[dIdx] = {
+                                  ...next[dIdx],
+                                  mistakeTag: e.target.value,
+                                };
+                                setDraftNode({ ...draftNode, drillBank: next });
+                              }}
+                              placeholder="mistake_tag"
+                              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-amber-200"
+                            />
+                            <input
+                              type="text"
+                              value={dq.explanation}
+                              onChange={(e) => {
+                                const next = [...(draftNode.drillBank ?? [])];
+                                next[dIdx] = {
+                                  ...next[dIdx],
+                                  explanation: e.target.value,
+                                };
+                                setDraftNode({ ...draftNode, drillBank: next });
+                              }}
+                              placeholder="Explanation"
+                              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-300"
+                            />
+                          </div>
+                        </div>
+                      ))}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const existing = draftNode.drillBank ?? [];
+                          const customQ: DrillQuestion = {
+                            id: `${draftNode._id}_custom_${existing.length + 1}`,
+                            kind: "mcq",
+                            prompt: "Custom bench verification question?",
+                            options: [
+                              { id: "a", label: "Correct engineering answer" },
+                              { id: "b", label: "Distractor 1" },
+                              { id: "c", label: "Distractor 2" },
+                            ],
+                            expectedOptionId: "a",
+                            mistakeTag: `${draftNode._id}_concept_gap`,
+                            explanation: "Verified custom explanation stored in MongoDB.",
+                          };
+                          setDraftNode({
+                            ...draftNode,
+                            drillBank: [...existing, customQ],
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/20"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Add Custom MCQ Drill
+                      </button>
+                    </div>
+                  </details>
                 </div>
               </form>
             )}
@@ -1693,6 +1846,22 @@ export function CurriculumManager({
                       }
                       className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
                     />
+                  </label>
+                  <label className="flex items-center gap-2 text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draftPhase.isOptionalTrack)}
+                      onChange={(e) =>
+                        setDraftPhase({
+                          ...draftPhase,
+                          isOptionalTrack: e.target.checked,
+                        })
+                      }
+                      className="rounded border-slate-600 accent-violet-400"
+                    />
+                    <span>
+                      Optional Capstone Track (shows Optional badge in Skill Tree)
+                    </span>
                   </label>
                   <button
                     type="submit"
@@ -1819,7 +1988,7 @@ export function CurriculumManager({
                 Restore Seeded Defaults (Non-Destructive to Progress)
               </div>
               <p className="mt-0.5 text-slate-400">
-                Re-syncs the built-in 30 study modules, 8 phases, and 22 parts
+                Re-syncs the built-in 34 study modules, 8 phases, and 24 parts
                 without erasing your XP, notes, inventory, or FSRS reviews.
               </p>
             </div>

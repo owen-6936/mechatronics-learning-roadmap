@@ -135,7 +135,7 @@ test.describe("Mechatronics Bench E2E, Persistence & Responsive Flow", () => {
 
     await page.getByRole("button", { name: /Download JSON Backup/i }).click();
     await expect(
-      page.getByText(/Exported 30 progress records/i)
+      page.getByText(/Exported 34 progress records/i)
     ).toBeVisible();
 
     // Edit Study Module & Resource in MongoDB CMS and verify persistence on Lesson route

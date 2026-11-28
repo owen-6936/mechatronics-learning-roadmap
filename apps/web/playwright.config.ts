@@ -37,7 +37,7 @@ export default defineConfig({
   webServer: [
     {
       command:
-        "pnpm --filter @mechatronics/api exec tsx src/db/seed.ts && pnpm --filter @mechatronics/api exec tsx src/server.ts",
+        "pnpm --filter @mechatronics/api db:seed && pnpm --filter @mechatronics/api exec tsx src/server.ts",
       cwd: "../..",
       url: "http://127.0.0.1:4010/api/health",
       reuseExistingServer: false,

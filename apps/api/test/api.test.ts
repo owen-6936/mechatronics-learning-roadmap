@@ -99,7 +99,7 @@ describe("Mechatronics API Integration", () => {
     });
   });
 
-  it("returns all 30 seeded curriculum nodes, phases, and mastery snapshot", async () => {
+  it("returns all 34 seeded curriculum nodes, phases, and mastery snapshot", async () => {
     const res = await app.inject({
       method: "GET",
       url: "/api/curriculum",
@@ -108,7 +108,7 @@ describe("Mechatronics API Integration", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.phases).toHaveLength(8);
-    expect(body.nodes).toHaveLength(30);
+    expect(body.nodes).toHaveLength(34);
     expect(body.masterySnapshot.cmiScore).toBeGreaterThanOrEqual(1);
 
     const soldering = body.nodes.find(
@@ -158,7 +158,7 @@ describe("Mechatronics API Integration", () => {
 
     // Re-seed idempotently and confirm notes & count remain intact
     const reseed = await seedDatabase(db);
-    expect(reseed.nodesUpserted).toBe(30);
+    expect(reseed.nodesUpserted).toBe(34);
     expect(reseed.progressInserted).toBe(0);
     expect(reseed.profileCreated).toBe(false);
 
@@ -167,7 +167,7 @@ describe("Mechatronics API Integration", () => {
       _id: "node_p1_mosfet_switching",
     });
     expect(saved?.notes).toContain("100k pull-down");
-    expect(await cols.curriculumNodes.countDocuments()).toBe(30);
+    expect(await cols.curriculumNodes.countDocuments()).toBe(34);
   });
 
   it("updates hardware inventory and flips MOSFET node from virtual_sandbox to bench_ready", async () => {

@@ -5,6 +5,15 @@ All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are docume
 ## [Unreleased]
 
 ### Added
+- **Milestone 9 — 34-Node Curriculum Upgrade, Thorough 5-Tier Assessments & Cloud C++ Grader Fallback (`@mechatronics/domain`, `apps/api`, `apps/web`)**:
+  - Added 4 essential engineering modules: `node_p1_power_protection` (Reverse-Polarity, TVS ESD & Fusing), `node_p2_logic_analyzer_ota` (Logic Analyzer Protocol Decoding, Watchdogs & Signed OTA), `node_p3_dfm_tolerances` (DFM, Clearance Fits, Fasteners & Strain Relief), and `node_p4_sensor_calibration` (2-Point Calibration, IMU Bias/Scale & Ground Loops), plus 2 catalog parts (`logic_analyzer_24mhz`, `buck_converter_5v` → 24 total) and rebalanced 34-node weights (`Σ w_i = 100.0`).
+  - Marked Phase 7 as an Optional Capstone Track (`isOptionalTrack: true`) in schemas, seeds, `SkillTreePage`, and `CurriculumManager`.
+  - Replaced generic fallback assessments with custom per-node MCQs (68 across all 34 nodes), custom interactive SVG schematic audits (all 34 nodes), 10 C++ debug labs (adding `node_p2_peripherals`, `node_p4_sensor_calibration`, `node_p6_battery_bms`), and 14 parameterized numeric drills, with deterministic option shuffling, genuine Hardcore invariant questions, and real 3-option root-cause remedial drills.
+  - Executed a full verified 34-module Resource Upgrade replacing dead/recycled links with 68 unique HTTP-200 YouTube engineering tutorials and 70+ deep-linked official datasheets, ESP-IDF references, FreeCAD/KiCad docs, and TI application notes.
+  - Wired MongoDB-first `drillBank`, `schematicAudit`, and `cppChallenge` overrides across schemas, CMS editor, and `/api/tests/:nodeId/session`.
+  - Installed `g++` + `/opt/grader/esp_mock.hpp` in `apps/api/Dockerfile` and added `validateSafeCppSubmission()` + `runCppInNativeSandbox()` fallback when Docker is unavailable on Render.
+- **Git Flow & CI/CD Validation Fixes (`.github/workflows/ci.yml`, `.github/workflows/cd.yml`, `docs/CONTRIBUTING.md`)**:
+  - Formalized `feat/*` / `fix/*` → `develop` → `release/v*` → CD deploy → `main` promotion workflow and removed invalid `secrets.*` expressions inside step `if:` conditions in `cd.yml`.
 - **Installable Standalone PWA (`apps/web/public/`, `vite.config.ts`, `index.html`, `usePwaInstall`)**:
   - Generated custom high-DPI ESP32-S3 chip icons (`favicon.svg`, `pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, `apple-touch-icon.png`), iOS standalone web-app meta tags, complete Web App Manifest, `no-cache` headers for `/sw.js` & `/manifest.webmanifest` in `vercel.json`, and an in-app **Install App** trigger in `AppShell`.
 - **Hardened Release CD Workflow (`.github/workflows/cd.yml`)**:

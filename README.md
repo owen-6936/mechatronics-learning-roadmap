@@ -21,7 +21,7 @@ Spec source: [ESP32-S3 Mechatronics Learning Roadmap - Google Gemini.pdf](ESP32-
 
 ```text
 mechatronics-learning-roadmap/
-├── packages/domain/       # Pure TS Zod schemas, 30-node curriculum seed, FSRS v6, CMI, Pillars, Penalties, BOM
+├── packages/domain/       # Pure TS Zod schemas, 34-node curriculum seed, FSRS v6, CMI, Pillars, Penalties, BOM
 ├── apps/api/              # Fastify 5 API, MongoDB driver/indexes, scrypt + HttpOnly JWT cookie auth
 ├── apps/web/              # Vite + React 19 + Tailwind CSS v4 web bench (Dashboard, Skill Tree DAG, Labs, BOM)
 ├── .github/workflows/     # GitHub Actions CI & release automation
@@ -83,6 +83,8 @@ Built-in Settings now also includes a **Curriculum & Resource Management Studio*
 | **M5** | Navigation & Responsive UI Overhaul (Sidebar, Slim Telemetry Header, Mobile `<dialog>` Drawer + Bottom Bar, Skill Tree Phase List) + Context-Aware AI Copilot (`⌘K` / `/api/ai/chat`) | Complete | `feat/milestone-5-polish-ai-copilot-responsive` → `main` (`release/v0.5.0`) |
 | **M6** | Bench Settings & JSON Backup Export/Import (`SettingsPage`), Route Code-Splitting (`React.lazy`), Playwright E2E Responsive Suite (`desktop` + `mobile`) | Complete | `feat/milestone-6-settings-codesplit-e2e` → `main` (`release/v0.6.0`) |
 | **M7** | CMI & Pillar Growth Timeline (`GET /api/profile/timeline`), 8 Hardware Badges Showcase, Full Spec Completion | Complete | `feat/milestone-7-timeline-badges-v1` → `main` (`release/v1.0.0`) |
+| **M8** | Mobile Responsiveness Overhaul, Cross-Origin Auth/Persistence Fix, MongoDB Curriculum & Resource CMS, Standalone PWA | Complete | `develop` (`b400830`) |
+| **M9** | 34-Node Curriculum Upgrade, Per-Node Custom Drills/Schematics/10 C++ Labs, Cloud `g++` Fallback, Git Flow & Release CD Fix | In Progress | `feat/milestone-9-curriculum-assessments-upgrade` → `develop` → `release/*` → `main` |
 
 ---
 

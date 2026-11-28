@@ -129,8 +129,8 @@ describe("Milestone 8: CORS Methods, MongoDB Persistence & Curriculum CMS", () =
     expect(manageRes.statusCode).toBe(200);
     const initial = manageRes.json();
     expect(initial.phases).toHaveLength(8);
-    expect(initial.nodes).toHaveLength(30);
-    expect(initial.parts).toHaveLength(22);
+    expect(initial.nodes).toHaveLength(34);
+    expect(initial.parts).toHaveLength(24);
 
     const targetNodeId = CURRICULUM_NODES[0]._id;
 
