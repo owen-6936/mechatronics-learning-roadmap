@@ -246,4 +246,43 @@ inline uint16_t adcRawToMv(uint16_t raw, uint16_t vrefMv) {
     expect(conceptRes.statusCode).toBe(200);
     expect(typeof conceptRes.json().score).toBe("number");
   });
+
+  it("supports custom ?seed= on session and preserves separate saved attempts across scenario mutations", async () => {
+    const mutatedSess = await app.inject({
+      method: "GET",
+      url: "/api/tests/node_p0_soldering/session?mode=standard&seed=mut-test1",
+      headers: { cookie: authCookie },
+    });
+    expect(mutatedSess.statusCode).toBe(200);
+    expect(mutatedSess.json().seed).toBe("mut-test1");
+
+    const secondSubmit = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p0_soldering/concept",
+      headers: { cookie: authCookie },
+      payload: {
+        mode: "standard",
+        seed: "mut-test1",
+        answers: mutatedSess.json().drillQuestions.map(
+          (q: { id: string; options?: Array<{ id: string }> }) => ({
+            questionId: q.id,
+            ...(q.options?.[0] ? { selectedOptionId: q.options[0].id } : {}),
+          })
+        ),
+      },
+    });
+    expect(secondSubmit.statusCode).toBe(200);
+
+    const attemptsRes = await app.inject({
+      method: "GET",
+      url: "/api/tests/node_p0_soldering/attempts",
+      headers: { cookie: authCookie },
+    });
+    expect(attemptsRes.statusCode).toBe(200);
+    const seeds = attemptsRes
+      .json()
+      .attempts.map((a: { seed?: string }) => a.seed);
+    expect(seeds).toContain("standard-v1");
+    expect(seeds).toContain("mut-test1");
+  });
 });

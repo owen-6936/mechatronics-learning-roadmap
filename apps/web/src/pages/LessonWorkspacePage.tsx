@@ -16,7 +16,10 @@ import {
   Wrench,
 } from "lucide-react";
 import { ApiError, curriculumApi, profileApi, type NodeDetailResponse } from "../api/client";
-import { AssessmentHub } from "../components/testing/AssessmentHub";
+import {
+  AssessmentHub,
+  type AssessmentTab,
+} from "../components/testing/AssessmentHub";
 import { TriageAssistantModal } from "../components/triage/TriageAssistantModal";
 import { useBenchContext } from "../context/BenchContext";
 import { enqueueSyncEvent } from "../offline/syncManager";
@@ -37,7 +40,15 @@ export function LessonWorkspacePage({
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [preFlightSaving, setPreFlightSaving] = useState(false);
   const [triageOpen, setTriageOpen] = useState(false);
+  const [requestedTab, setRequestedTab] = useState<{
+    tab: AssessmentTab;
+    nonce: number;
+  } | null>(null);
   const { setContextPatch, openCopilot } = useBenchContext();
+
+  const jumpToAssessmentTab = (tab: AssessmentTab) => {
+    setRequestedTab({ tab, nonce: Date.now() });
+  };
 
   const reloadNodeAndProfile = async () => {
     const res = await curriculumApi.getNodeDetail(nodeId);
@@ -511,30 +522,101 @@ export function LessonWorkspacePage({
             liveRetrievability={detail.liveRetrievability}
             onUpdated={reloadNodeAndProfile}
             onTabChange={(activeTab) => setContextPatch({ activeTab })}
+            requestedTab={requestedTab}
           />
 
           <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
             <h2 className="text-base font-semibold text-white">
               Assessment Specifications &amp; Rubric
             </h2>
-            {node.tests.map((test) => (
-              <div
-                key={test.id}
-                className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-xs"
-              >
-                <div className="font-mono text-[11px] uppercase text-amber-300">
-                  {test.type.replace("_", " ")}
-                </div>
-                <div className="mt-1 font-semibold text-white">{test.title}</div>
-                <p className="mt-1 text-slate-400">{test.prompt}</p>
-              </div>
-            ))}
+            {node.tests.map((test) => {
+              const targetTab: AssessmentTab =
+                test.type === "schematic_audit"
+                  ? "schematic"
+                  : test.type === "code_debug"
+                    ? "cpp"
+                    : test.type === "virtual_lab"
+                      ? "virtual_lab"
+                      : test.type === "hil_proof" && node.requiresPhysicalHardware
+                        ? "hil_proof"
+                        : test.type === "hil_proof"
+                          ? "virtual_lab"
+                          : "concept";
+              const threshold = node.isGatekeeper ? 85 : 75;
+              const isCompleted =
+                targetTab === "hil_proof"
+                  ? Boolean(progress?.hardwareLabVerified)
+                  : targetTab === "virtual_lab"
+                    ? Boolean(progress?.virtualLabCompleted)
+                    : (progress?.examDebugScore ?? 0) >= threshold;
+              const ctaLabel =
+                targetTab === "hil_proof"
+                  ? "Upload Bench Proof (HIL) →"
+                  : targetTab === "virtual_lab"
+                    ? "Open Virtual Lab Verify →"
+                    : targetTab === "schematic"
+                      ? "Open Schematic Audit →"
+                      : targetTab === "cpp"
+                        ? "Open C++ Debug Lab →"
+                        : "Open Concept Drill →";
 
-            <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3.5 text-xs">
-              <div className="font-semibold text-cyan-300">
-                Feynman Prompt (Pass: {node.feynmanRubric.passingScore}%)
+              return (
+                <div
+                  key={test.id}
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase text-amber-300">
+                      <span>{test.type.replace("_", " ")}</span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] normal-case ${
+                          isCompleted
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-slate-800 text-slate-400"
+                        }`}
+                      >
+                        {isCompleted ? "Completed ✓" : "Pending"}
+                      </span>
+                    </div>
+                    <div className="mt-1 font-semibold text-white">{test.title}</div>
+                    <p className="mt-1 text-slate-400">{test.prompt}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => jumpToAssessmentTab(targetTab)}
+                    className="shrink-0 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 font-semibold text-cyan-200 hover:bg-cyan-500/20"
+                  >
+                    {ctaLabel}
+                  </button>
+                </div>
+              );
+            })}
+
+            <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3.5 text-xs">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-semibold text-cyan-300">
+                  <span>
+                    Feynman Prompt (Pass: {node.feynmanRubric.passingScore}%)
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                      progress?.feynmanPassed
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-slate-800 text-slate-400"
+                    }`}
+                  >
+                    {progress?.feynmanPassed ? "Completed ✓" : "Pending"}
+                  </span>
+                </div>
+                <p className="mt-1 text-slate-300">{node.feynmanRubric.prompt}</p>
               </div>
-              <p className="mt-1 text-slate-300">{node.feynmanRubric.prompt}</p>
+              <button
+                type="button"
+                onClick={() => jumpToAssessmentTab("feynman")}
+                className="shrink-0 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 font-semibold text-cyan-200 hover:bg-cyan-500/25"
+              >
+                Answer Feynman Check →
+              </button>
             </div>
           </section>
         </div>
