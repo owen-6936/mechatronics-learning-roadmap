@@ -25,7 +25,7 @@ import { verifyVirtualLabSubmission } from "../services/wokwiVerifier.js";
 const ConceptSubmitSchema = z.object({
   mode: z.enum(["standard", "hardcore"]).default("standard"),
   seed: z.string().min(1),
-  sessionId: z.string().optional(),
+  sessionId: z.string().nullable().optional(),
   hintsUsed: z.number().int().min(0).default(0),
   answers: z.array(
     z.object({
