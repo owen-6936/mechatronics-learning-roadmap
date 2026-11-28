@@ -35,7 +35,7 @@ function normalizeApiBase(raw: unknown): string {
     .trim()
     .replace(/^['"]|['"]$/g, "")
     .replace(/\/+$/, "");
-  if (!cleaned || cleaned.includes("[SENSITIVE]")) {
+  if (!cleaned || /^\[.*\]$/.test(cleaned)) {
     return "";
   }
   if (
