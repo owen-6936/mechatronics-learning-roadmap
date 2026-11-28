@@ -364,6 +364,12 @@ export interface TestOutcomeResponse {
   xpDelta: number;
   feynman?: FeynmanGradeResponse;
   feedback?: string;
+  questionResults?: Array<{
+    questionId: string;
+    correct: boolean;
+    mistakeTag?: string;
+    explanation: string;
+  }>;
   sandboxResult?: {
     available: boolean;
     compiled: boolean;
@@ -378,9 +384,13 @@ export interface TestOutcomeResponse {
 }
 
 export const testsApi = {
-  getSession: (nodeId: string, mode: "standard" | "hardcore" = "standard") =>
+  getSession: (
+    nodeId: string,
+    mode: "standard" | "hardcore" = "standard",
+    seed?: string
+  ) =>
     request<TestSessionResponse>(
-      `/api/tests/${nodeId}/session?mode=${mode}`
+      `/api/tests/${nodeId}/session?mode=${mode}${seed ? `&seed=${encodeURIComponent(seed)}` : ""}`
     ),
   submitConcept: (
     nodeId: string,
