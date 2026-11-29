@@ -4,6 +4,7 @@ import type {
   CopilotChatRequest,
   CopilotChatResponse,
   CurriculumNode,
+  DifficultyTier,
   DomainKey,
   DrillQuestion,
   EngineeringLog,
@@ -217,6 +218,27 @@ export const profileApi = {
     }
     return res;
   },
+  resetProgress: async (
+    options: {
+      clearNotes?: boolean;
+      clearBuildLogs?: boolean;
+      resetInventory?: boolean;
+    } = {}
+  ) => {
+    const res = await request<{
+      ok: boolean;
+      resetAt: string;
+      nodesReset: number;
+      profile: Profile;
+    }>("/api/profile/reset-progress", {
+      method: "POST",
+      body: JSON.stringify(options),
+    });
+    if (res.profile) {
+      await cacheProfile(res.profile);
+    }
+    return res;
+  },
   getTimeline: () => request<GrowthTimelineResponse>("/api/profile/timeline"),
 };
 
@@ -315,6 +337,8 @@ export const curriculumApi = {
 export interface TestSessionResponse {
   nodeId: string;
   mode: "standard" | "hardcore";
+  tier?: DifficultyTier;
+  highestTierCleared?: DifficultyTier | null;
   seed: string;
   sessionId: string | null;
   expiresAt: string | null;
@@ -387,15 +411,17 @@ export const testsApi = {
   getSession: (
     nodeId: string,
     mode: "standard" | "hardcore" = "standard",
-    seed?: string
+    seed?: string,
+    tier?: DifficultyTier
   ) =>
     request<TestSessionResponse>(
-      `/api/tests/${nodeId}/session?mode=${mode}${seed ? `&seed=${encodeURIComponent(seed)}` : ""}`
+      `/api/tests/${nodeId}/session?mode=${mode}${seed ? `&seed=${encodeURIComponent(seed)}` : ""}${tier ? `&tier=${tier}` : ""}`
     ),
   submitConcept: (
     nodeId: string,
     payload: {
       mode: "standard" | "hardcore";
+      tier?: DifficultyTier;
       seed: string;
       sessionId?: string | null;
       answers: Array<{
@@ -412,11 +438,13 @@ export const testsApi = {
   mutateDrill: (
     nodeId: string,
     mode: "standard" | "hardcore",
-    previousPrompts: string[] = []
+    previousPrompts: string[] = [],
+    tier?: DifficultyTier
   ) =>
     request<{
       nodeId: string;
       mode: "standard" | "hardcore";
+      tier?: DifficultyTier;
       seed: string;
       sessionId: string | null;
       expiresAt: string | null;
@@ -425,7 +453,11 @@ export const testsApi = {
       drillQuestions: TestSessionResponse["drillQuestions"];
     }>(`/api/tests/${nodeId}/mutate`, {
       method: "POST",
-      body: JSON.stringify({ mode, previousPrompts }),
+      body: JSON.stringify({
+        mode,
+        previousPrompts,
+        ...(tier ? { tier } : {}),
+      }),
     }),
   submitSchematic: (nodeId: string, selectedHotspotIds: string[]) =>
     request<TestOutcomeResponse>(`/api/tests/${nodeId}/schematic`, {

@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import type {
   BenchBackup,
+  DifficultyTier,
   DreamProjectId,
   HardwareAccessMode,
   HintAggressiveness,
@@ -8,10 +9,12 @@ import type {
   Profile,
 } from "@mechatronics/domain";
 import {
+  AlertTriangle,
   BookOpen,
   CheckCircle2,
   Download,
   Package,
+  RotateCcw,
   Save,
   Settings,
   Sparkles,
@@ -51,6 +54,10 @@ export function SettingsPage({
     useState<HardwareAccessMode>(profile.settings.hardwareAccessMode);
   const [hintAggressiveness, setHintAggressiveness] =
     useState<HintAggressiveness>(profile.settings.hintAggressiveness);
+  const [defaultDifficultyTier, setDefaultDifficultyTier] =
+    useState<DifficultyTier>(
+      profile.settings.defaultDifficultyTier ?? "amateur"
+    );
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState(
     profile.settings.dailyGoalMinutes
   );
@@ -68,6 +75,13 @@ export function SettingsPage({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
+
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetClearNotes, setResetClearNotes] = useState(false);
+  const [resetClearLogs, setResetClearLogs] = useState(false);
+  const [resetInventory, setResetInventory] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
 
   const toggleProject = (id: DreamProjectId) => {
     setTargetDreamProjects((prev) => {
@@ -91,6 +105,7 @@ export function SettingsPage({
           preferredFramework,
           hardwareAccessMode,
           hintAggressiveness,
+          defaultDifficultyTier,
           dailyGoalMinutes: Number(dailyGoalMinutes),
           studyWindow: {
             start: studyStart,
@@ -160,6 +175,9 @@ export function SettingsPage({
       setPreferredFramework(res.profile.settings.preferredFramework);
       setHardwareAccessMode(res.profile.settings.hardwareAccessMode);
       setHintAggressiveness(res.profile.settings.hintAggressiveness);
+      setDefaultDifficultyTier(
+        res.profile.settings.defaultDifficultyTier ?? "amateur"
+      );
       setDailyGoalMinutes(res.profile.settings.dailyGoalMinutes);
       setStudyStart(res.profile.settings.studyWindow.start);
       setStudyEnd(res.profile.settings.studyWindow.end);
@@ -177,6 +195,36 @@ export function SettingsPage({
     } finally {
       setBackupBusy(false);
       e.target.value = "";
+    }
+  };
+
+  const handleConfirmResetProgress = async () => {
+    setResetBusy(true);
+    setResetMessage(null);
+    setErrorMessage(null);
+    try {
+      const res = await profileApi.resetProgress({
+        clearNotes: resetClearNotes,
+        clearBuildLogs: resetClearLogs,
+        resetInventory,
+      });
+      onProfileUpdated(res.profile);
+      await onRefreshProfile?.();
+      setResetConfirmOpen(false);
+      setResetClearNotes(false);
+      setResetClearLogs(false);
+      setResetInventory(false);
+      setResetMessage(
+        `Learning progress reset across ${res.nodesReset} modules.`
+      );
+    } catch (err) {
+      setErrorMessage(
+        err instanceof ApiError
+          ? err.message
+          : "Failed to reset learning progress."
+      );
+    } finally {
+      setResetBusy(false);
     }
   };
 
@@ -374,6 +422,24 @@ export function SettingsPage({
             </label>
 
             <label className="block space-y-1.5 text-xs">
+              <span className="font-medium text-slate-300">
+                Default Assessment Difficulty Tier
+              </span>
+              <select
+                aria-label="Default Assessment Difficulty Tier"
+                value={defaultDifficultyTier}
+                onChange={(e) =>
+                  setDefaultDifficultyTier(e.target.value as DifficultyTier)
+                }
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none"
+              >
+                <option value="amateur">Amateur — Essentials &amp; Guided</option>
+                <option value="pro">Pro — Bench Builder (+25% XP)</option>
+                <option value="expert">Expert — Senior / Edge Cases (+50% XP)</option>
+              </select>
+            </label>
+
+            <label className="block space-y-1.5 text-xs">
               <span className="font-medium text-slate-300">Timezone</span>
               <input
                 type="text"
@@ -458,47 +524,134 @@ export function SettingsPage({
           </div>
         </form>
 
-        {/* Right: JSON Backup & Restore */}
-        <section className="min-w-0 space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6 lg:col-span-5">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
-            JSON Bench Backup &amp; Restore
-          </h2>
-          <p className="text-xs leading-relaxed text-slate-300">
-            Export a single portable JSON snapshot containing your profile,
-            BOM inventory, all curriculum module &amp; resource edits, node
-            progress, personal notes, FSRS cards, and Build Log entries.
-          </p>
+        {/* Right: JSON Backup & Danger Zone */}
+        <div className="min-w-0 space-y-5 lg:col-span-5">
+          <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
+              JSON Bench Backup &amp; Restore
+            </h2>
+            <p className="text-xs leading-relaxed text-slate-300">
+              Export a single portable JSON snapshot containing your profile,
+              BOM inventory, all curriculum module &amp; resource edits, node
+              progress, personal notes, FSRS cards, and Build Log entries.
+            </p>
 
-          <div className="space-y-3 pt-2">
-            <button
-              type="button"
-              disabled={backupBusy}
-              onClick={() => void handleExportBackup()}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-4 py-2.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
-            >
-              <Download className="h-4 w-4" />
-              <span>Download JSON Backup</span>
-            </button>
-
-            <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-xs font-medium text-slate-200 transition hover:border-slate-500">
-              <Upload className="h-4 w-4 text-emerald-400" />
-              <span>Restore from JSON Backup</span>
-              <input
-                type="file"
-                accept="application/json,.json"
-                onChange={(e) => void handleImportBackup(e)}
+            <div className="space-y-3 pt-2">
+              <button
+                type="button"
                 disabled={backupBusy}
-                className="visually-hidden"
-              />
-            </label>
-          </div>
+                onClick={() => void handleExportBackup()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-4 py-2.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
+              >
+                <Download className="h-4 w-4" />
+                <span>Download JSON Backup</span>
+              </button>
 
-          {backupMessage && (
-            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
-              {backupMessage}
+              <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-xs font-medium text-slate-200 transition hover:border-slate-500">
+                <Upload className="h-4 w-4 text-emerald-400" />
+                <span>Restore from JSON Backup</span>
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={(e) => void handleImportBackup(e)}
+                  disabled={backupBusy}
+                  className="visually-hidden"
+                />
+              </label>
             </div>
-          )}
-        </section>
+
+            {backupMessage && (
+              <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+                {backupMessage}
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-rose-500/40 bg-rose-950/20 p-4 sm:p-6">
+            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-rose-300">
+              <AlertTriangle className="h-4 w-4" />
+              <span>Danger Zone: Reset My Learning Progress</span>
+            </h2>
+            <p className="text-xs leading-relaxed text-slate-300">
+              Restart your curriculum progress from 0 XP &amp; initial Skill Tree
+              nodes. Curriculum edits stay intact, and notes/logs are preserved
+              unless you check them below.
+            </p>
+
+            {resetMessage && (
+              <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+                {resetMessage}
+              </div>
+            )}
+
+            {!resetConfirmOpen ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setResetConfirmOpen(true);
+                  setResetMessage(null);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/50 bg-rose-500/15 px-4 py-2.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/25"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Reset Learning Progress...</span>
+              </button>
+            ) : (
+              <div className="space-y-3 rounded-xl border border-rose-500/50 bg-slate-950/80 p-3.5 text-xs">
+                <div className="font-semibold text-rose-200">
+                  Confirm full progress reset?
+                </div>
+                <div className="space-y-2 text-slate-300">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={resetClearNotes}
+                      onChange={(e) => setResetClearNotes(e.target.checked)}
+                      className="rounded border-slate-600 bg-slate-900"
+                    />
+                    <span>Also clear personal module notes</span>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={resetClearLogs}
+                      onChange={(e) => setResetClearLogs(e.target.checked)}
+                      className="rounded border-slate-600 bg-slate-900"
+                    />
+                    <span>Also delete Engineering Build Logs</span>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={resetInventory}
+                      onChange={(e) => setResetInventory(e.target.checked)}
+                      className="rounded border-slate-600 bg-slate-900"
+                    />
+                    <span>Also reset BOM Inventory to starter kit</span>
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={resetBusy}
+                    onClick={() => void handleConfirmResetProgress()}
+                    className="flex-1 rounded-lg bg-rose-600 px-3 py-2 font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                  >
+                    {resetBusy ? "Resetting..." : "Confirm Reset Progress"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resetBusy}
+                    onClick={() => setResetConfirmOpen(false)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-300 hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
       </div>
       )}
     </div>

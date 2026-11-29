@@ -3,18 +3,21 @@ import {
   DomainWeightsSchema,
   DreamProjectIdSchema,
   PartCategorySchema,
+  ResourceTierSchema,
 } from "./common.js";
 
 export const VideoResourceSchema = z.object({
   title: z.string().min(1),
   url: z.string().url(),
   durationMin: z.number().positive().optional(),
+  tier: ResourceTierSchema.optional(),
 });
 export type VideoResource = z.infer<typeof VideoResourceSchema>;
 
 export const ReadingResourceSchema = z.object({
   title: z.string().min(1),
   url: z.string().url(),
+  tier: ResourceTierSchema.optional(),
 });
 export type ReadingResource = z.infer<typeof ReadingResourceSchema>;
 
@@ -131,6 +134,7 @@ export const CurriculumNodeSchema = z.object({
   unlocksDreamProjects: z.array(DreamProjectIdSchema),
   xpReward: z.number().int().positive(),
   justInTimeCppTopics: z.array(z.string()),
+  quickReferenceTips: z.array(z.string().min(1)).optional(),
   resources: z.object({
     videos: z.array(VideoResourceSchema),
     readings: z.array(ReadingResourceSchema),

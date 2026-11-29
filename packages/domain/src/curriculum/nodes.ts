@@ -28,27 +28,36 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 150,
     justInTimeCppTopics: [],
+    quickReferenceTips: [
+      "Wet copper cleanly: flux removes oxides and lowers surface tension; use ~350C chisel tip on heavy 12AWG wire.",
+      "Visual check: good joints form a smooth, shiny concave fillet; dull/balled joints are cold joints.",
+      "Bridge rule: NEVER power a solder bridge to clear it — wick it off unpowered and verify open circuit with DMM.",
+    ],
     resources: {
       videos: [
         {
           title: "EEVblog #180 — Soldering Tutorial Part 1: Tools",
           url: "https://www.youtube.com/watch?v=J5Sb21qbpEQ",
           durationMin: 27,
+          tier: "essentials",
         },
         {
           title: "EEVblog #183 — Soldering Tutorial Part 2: Through-Hole Technique",
           url: "https://www.youtube.com/watch?v=fYz5nIHH0iY",
           durationMin: 34,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Adafruit Guide to Excellent Soldering — Common Problems & Joint Inspection",
           url: "https://learn.adafruit.com/adafruit-guide-excellent-soldering/common-problems",
+          tier: "essentials",
         },
         {
           title: "All About Circuits — DC Basics & Circuit Continuity",
           url: "https://www.allaboutcircuits.com/textbook/direct-current/chpt-2/voltage-current-resistance-relate/",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -114,27 +123,36 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 150,
     justInTimeCppTopics: [],
+    quickReferenceTips: [
+      "Shunt voltage drop: V_drop (mV) = I (A) * R_shunt (mOhm). Example: 2A across 20 mOhm = 40 mV.",
+      "Safety jack rule: red lead in VOhmMA for voltage/continuity (parallel); Amps jack is a near-0 Ohm shunt in series only.",
+      "Check continuity (power OFF) across VCC-GND before energizing any new board.",
+    ],
     resources: {
       videos: [
         {
           title: "EEVblog #1636 — Ultimate Multimeter Beginners Guide",
           url: "https://www.youtube.com/watch?v=52w3xeXrMU8",
           durationMin: 26,
+          tier: "essentials",
         },
         {
           title: "EEVblog #1622 — The Big Beginner Mistake with Multimeters (10A Jack & Fuses)",
           url: "https://www.youtube.com/watch?v=1LH3ICvIpL0",
           durationMin: 12,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "SparkFun — How to Use a Multimeter (Voltage, Current, Continuity)",
           url: "https://learn.sparkfun.com/tutorials/how-to-use-a-multimeter",
+          tier: "essentials",
         },
         {
           title: "All About Circuits — Kirchhoff's Voltage Law & Measurement Loops",
           url: "https://www.allaboutcircuits.com/textbook/direct-current/chpt-6/kirchhoffs-voltage-law-kvl/",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -195,27 +213,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 175,
     justInTimeCppTopics: [],
+    quickReferenceTips: [
+      "Crossing schematic wires only connect when a solid junction dot or shared net label is present.",
+      "Absolute Maximum Ratings in a datasheet are destruction thresholds (3.3V ESP32-S3 GPIOs are NOT 5V tolerant).",
+    ],
     resources: {
       videos: [
         {
           title: "Collin's Lab — Reading Schematics & Reference Designators",
           url: "https://www.youtube.com/watch?v=9cps7Q_IrX0",
           durationMin: 5,
+          tier: "essentials",
         },
         {
           title: "CircuitBread — How to Read Any Component Datasheet",
           url: "https://www.youtube.com/watch?v=of_cS6MF45g",
           durationMin: 19,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "SparkFun — How to Read a Schematic",
           url: "https://learn.sparkfun.com/tutorials/how-to-read-a-schematic",
+          tier: "essentials",
         },
         {
           title: "Espressif — ESP32-S3 Series Datasheet (Pinout & Electrical Ratings)",
           url: "https://www.espressif.com/sites/default/files/documentation/esp32-s3_datasheet_en.pdf",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -300,27 +326,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 300,
     justInTimeCppTopics: ["pinMode", "digitalRead", "digitalWrite"],
+    quickReferenceTips: [
+      "LED series resistor: R = (V_supply - V_f) / I_led (e.g., (3.3V - 2.0V) / 0.01A = 130 Ohm minimum).",
+      "Pre-power check: measure resistance/continuity across VCC-GND first; zero ohms means stop and wick bridges.",
+    ],
     resources: {
       videos: [
         {
           title: "Mr. Thesing — How to Use the Falstad Circuit Simulator",
           url: "https://www.youtube.com/watch?v=6M1pqnqkYuo",
           durationMin: 10,
+          tier: "essentials",
         },
         {
           title: "Wokwi — Test Digital & ESP32 Circuits in Your Browser",
           url: "https://www.youtube.com/watch?v=yzdCS3A4DvU",
           durationMin: 15,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Wokwi Official ESP32 Simulation Guide",
           url: "https://docs.wokwi.com/guides/esp32",
+          tier: "essentials",
         },
         {
           title: "Falstad Circuit Simulator Interactive Examples Index",
           url: "https://www.falstad.com/circuit/e-index.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -379,27 +413,36 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 200,
     justInTimeCppTopics: ["float", "constexpr"],
+    quickReferenceTips: [
+      "Ohm Law: V = I * R | Power: P = V * I = I^2 * R.",
+      "Voltage divider: Vout = Vin * R2 / (R1 + R2) (R1 top to Vin, R2 bottom to GND).",
+      "Always wire a pull-up or pull-down resistor on mechanical buttons so CMOS inputs never float.",
+    ],
     resources: {
       videos: [
         {
           title: "The Organic Chemistry Tutor — Kirchhoff's Voltage Law, Loop Rule & Ohm's Law",
           url: "https://www.youtube.com/watch?v=6F_rmZ1nXFQ",
           durationMin: 24,
+          tier: "essentials",
         },
         {
           title: "DiodeMate Electronics — Ohm's Law, Resistors & Voltage Dividers",
           url: "https://www.youtube.com/watch?v=s4b6FC0u8q8",
           durationMin: 5,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "SparkFun — Voltage Dividers & Loaded Output Calculation",
           url: "https://learn.sparkfun.com/tutorials/voltage-dividers",
+          tier: "essentials",
         },
         {
           title: "SparkFun — Pull-Up & Pull-Down Resistors for CMOS GPIOs",
           url: "https://learn.sparkfun.com/tutorials/pull-up-resistors",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -478,31 +521,41 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "drone"],
     xpReward: 250,
     justInTimeCppTopics: ["uint8_t", "constexpr", "ledcWrite"],
+    quickReferenceTips: [
+      "MOSFET conduction heat: P = I^2 * Rds(on). Convert mOhm to Ohms (divide by 1000) before multiplying!",
+      "Use logic-level N-FETs rated for Vgs <= 3.3V (do not confuse threshold Vgs(th) with full saturation).",
+      "Inductive loads (motors/solenoids/relays) ALWAYS need a reverse-biased flyback diode across the coil.",
+    ],
     resources: {
       videos: [
         {
           title: "GreatScott! — Electronic Basics #23: MOSFET as a Switch",
           url: "https://www.youtube.com/watch?v=o4_NeqlJgOs",
           durationMin: 6,
+          tier: "essentials",
         },
         {
           title: "Ben Finio — Flyback Diodes & Inductive Kickback Protection",
           url: "https://www.youtube.com/watch?v=ET4x6s9VBfI",
           durationMin: 8,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Infineon — IRLZ44N Logic-Level N-Channel MOSFET Datasheet",
           url: "https://www.infineon.com/dgdl/Infineon-IRLZ44N-DataSheet-v01_01-EN.pdf?fileId=5546d462533600a4015356721cb12725",
+          tier: "essentials",
         },
         {
           title: "SparkFun — Transistors & Inductive Load Switching",
           url: "https://learn.sparkfun.com/tutorials/transistors",
+          tier: "extras",
         },
         {
           title: "SparkFun — Diodes & Flyback Protection",
           url: "https://learn.sparkfun.com/tutorials/diodes",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -590,31 +643,41 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 250,
     justInTimeCppTopics: ["brownout detector thresholds"],
+    quickReferenceTips: [
+      "LDO heat dissipation: P_heat = (Vin - Vout) * I_load (Watts). High delta-V + high current needs a Buck converter.",
+      "Reverse-polarity P-MOSFET: Drain faces battery +in, Source faces load, Gate pulls to GND on valid polarity.",
+      "Place 100nF ceramic decoupling capacitors physically adjacent (<3mm) to IC VCC/GND pins.",
+    ],
     resources: {
       videos: [
         {
           title: "GreatScott! — Best Reverse Voltage Protection Circuits",
           url: "https://www.youtube.com/watch?v=7Tk5ghH_U2s",
           durationMin: 9,
+          tier: "essentials",
         },
         {
           title: "The Organic Chemistry Tutor — Buck Converter Working Principle",
           url: "https://www.youtube.com/watch?v=rfChSvb8FX0",
           durationMin: 12,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "All About Circuits — Clean Power for Every IC: Understanding Bypass Capacitors",
           url: "https://www.allaboutcircuits.com/technical-articles/clean-power-for-every-ic-part-1-understanding-bypass-capacitors/",
+          tier: "essentials",
         },
         {
           title: "Texas Instruments — Understanding Buck Power Stages (SLVA057)",
           url: "https://www.ti.com/lit/an/slva057/slva057.pdf",
+          tier: "extras",
         },
         {
           title: "Texas Instruments — Basics of Linear LDO Regulators (SLVA079)",
           url: "https://www.ti.com/lit/an/slva079/slva079.pdf",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -679,27 +742,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["drone", "ai_agent"],
     xpReward: 225,
     justInTimeCppTopics: ["uint8_t", "int16_t", "constexpr", "functions"],
+    quickReferenceTips: [
+      "H-Bridge isolation: keep noisy high-voltage motor rail (VM) separate from 3.3V logic (VCC), sharing a single clean GND reference.",
+      "PWM speed clamp pattern in C++: clamp duty cleanly to [min, max] before casting to uint16_t/ledc ticks.",
+    ],
     resources: {
       videos: [
         {
           title: "DroneBot Workshop — TB6612FNG H-Bridge Motor Controller vs L298N",
           url: "https://www.youtube.com/watch?v=JPPTRj0KWbg",
           durationMin: 25,
+          tier: "essentials",
         },
         {
           title: "Afrotechmods — Transistor & MOSFET Switching Fundamentals",
           url: "https://www.youtube.com/watch?v=Te5YYVZiOKs",
           durationMin: 7,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "SparkFun — TB6612FNG Dual H-Bridge Hookup Guide",
           url: "https://learn.sparkfun.com/tutorials/tb6612fng-hookup-guide",
+          tier: "essentials",
         },
         {
           title: "Texas Instruments — DRV8833 Dual H-Bridge Motor Driver Datasheet",
           url: "https://www.ti.com/lit/ds/symlink/drv8833.pdf",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -791,27 +862,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station"],
     xpReward: 450,
     justInTimeCppTopics: ["ADC voltage divider", "PWM duty cycle", "brownout detector"],
+    quickReferenceTips: [
+      "Brownout prevention: separate 3.3V logic supply from 5V-24V motor/load rails + pair local 100nF ceramic + low-ESR bulk electrolytic caps.",
+      "MOSFET power heat: P = I^2 * Rds(on); ramp PWM smoothly to avoid instantaneous stall-current dips.",
+    ],
     resources: {
       videos: [
         {
           title: "GreatScott! — How USB Type-C Power Delivery Works for Electronics",
           url: "https://www.youtube.com/watch?v=OwAZqJ4wpJg",
           durationMin: 9,
+          tier: "essentials",
         },
         {
           title: "GreatScott! — USB Type-C Power Delivery Trigger Boards & Supply Design",
           url: "https://www.youtube.com/watch?v=DQLrZA5RMjQ",
           durationMin: 11,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "SparkFun — Capacitors & Bulk Decoupling for High-Current Rails",
           url: "https://learn.sparkfun.com/tutorials/capacitors",
+          tier: "essentials",
         },
         {
           title: "Texas Instruments — Basic Calculation of a Buck Converter's Power Stage (SLVA477B)",
           url: "https://www.ti.com/lit/an/slva477b/slva477b.pdf",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -869,27 +948,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 250,
     justInTimeCppTopics: ["pointers", "volatile", ".h/.cpp separation", "bitwise", "structs"],
+    quickReferenceTips: [
+      "Use volatile for any variable shared between an ISR and main/task code so the compiler re-reads RAM every access.",
+      "GPIO clear/set bitmask pattern: mask &= ~(1U << pin) clears a bit safely using unsigned shifts.",
+    ],
     resources: {
       videos: [
         {
           title: "Low Level — C Pointers Explained Clearly",
           url: "https://www.youtube.com/watch?v=2ybLD6_2gKM",
           durationMin: 8,
+          tier: "essentials",
         },
         {
           title: "Siemens Embedded — The volatile Keyword in Embedded C",
           url: "https://www.youtube.com/watch?v=W3pFxSBkeJ8",
           durationMin: 6,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP-IDF Get Started for ESP32-S3",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/",
+          tier: "essentials",
         },
         {
           title: "PlatformIO — ESP32-S3-DevKitC-1 Board & Toolchain Reference",
           url: "https://docs.platformio.org/en/latest/boards/espressif32/esp32-s3-devkitc-1.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -945,27 +1032,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 325,
     justInTimeCppTopics: ["xTaskCreatePinnedToCore", "vTaskDelayUntil", "xQueueSend", "xSemaphoreTake"],
+    quickReferenceTips: [
+      "Never spin-wait in tight while(1) loops — yield via vTaskDelay() or block on xQueueReceive() so Core Idle feeds TWDT.",
+      "Guard shared structs with a FreeRTOS Mutex or copy messages cleanly through xQueueSend / xQueueReceive.",
+    ],
     resources: {
       videos: [
         {
           title: "DigiKey / Shawn Hymel — Intro to RTOS Part 1: What is an RTOS?",
           url: "https://www.youtube.com/watch?v=F321087yYy4",
           durationMin: 12,
+          tier: "essentials",
         },
         {
           title: "DigiKey / Shawn Hymel — Intro to RTOS Part 3: Task Scheduling on ESP32",
           url: "https://www.youtube.com/watch?v=95yUbClyf3E",
           durationMin: 11,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP-IDF FreeRTOS SMP Dual-Core Guide (ESP32-S3)",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/freertos_idf.html",
+          tier: "essentials",
         },
         {
           title: "FreeRTOS Official Docs — Queues, Mutexes & Inter-Task Sync",
           url: "https://www.freertos.org/Documentation/02-Kernel/02-Kernel-features/02-Queues-mutexes-and-semaphores/01-Queues",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1021,31 +1116,40 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "drone"],
     xpReward: 275,
     justInTimeCppTopics: ["mcpwm_driver", "pcnt_unit", "esp_adc_cal"],
+    quickReferenceTips: [
+      "LEDC PWM duty ticks = round((dutyPct / 100) * ((1 << resolutionBits) - 1)). Example: 10-bit max = 1023; 50% ~ 512.",
+      "Use hardware PCNT (Pulse Counter) for fast quadrature edges and hardware ADC curve-fitting calibration over raw counts.",
+    ],
     resources: {
       videos: [
         {
           title: "DroneBot Workshop — ESP32 PWM Fan Control (LEDC & Tachometer)",
           url: "https://www.youtube.com/watch?v=A0j7BsLcnxg",
           durationMin: 31,
+          tier: "essentials",
         },
         {
           title: "DigiKey / Shawn Hymel — Intro to RTOS Part 8: Hardware & Software Timers",
           url: "https://www.youtube.com/watch?v=b1f1Iex0Tso",
           durationMin: 13,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP32-S3 LEDC PWM Driver Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/ledc.html",
+          tier: "essentials",
         },
         {
           title: "Espressif — ESP32-S3 ADC Oneshot Driver Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/adc_oneshot.html",
+          tier: "extras",
         },
         {
           title: "Espressif — ESP32-S3 High-Resolution esp_timer Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/esp_timer.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1101,31 +1205,40 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 275,
     justInTimeCppTopics: ["i2c_master_transmit", "spi_device_polling_transmit", "uart_read_bytes"],
+    quickReferenceTips: [
+      "I2C 30%-70% rise time: t_r (ns) ~= 0.85 * R_pullup (kOhm) * C_bus (pF). Example: 4.7 kOhm * 100 pF * 0.85 ~= 400 ns.",
+      "I2C lines are open-drain and require external pull-ups; stuck SDA recovery sends up to 9 SCL clock pulses before STOP.",
+    ],
     resources: {
       videos: [
         {
           title: "Electronoobs — Serial Communications Explained: UART, I2C, and SPI",
           url: "https://www.youtube.com/watch?v=IyGwvGzrqp8",
           durationMin: 14,
+          tier: "essentials",
         },
         {
           title: "Electronoobs — CAN Bus Serial Communication Explained",
           url: "https://www.youtube.com/watch?v=JZSCzRT9TTo",
           durationMin: 11,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP32-S3 I2C Driver API Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/i2c.html",
+          tier: "essentials",
         },
         {
           title: "Espressif — ESP32-S3 SPI Master Driver Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/spi_master.html",
+          tier: "extras",
         },
         {
           title: "Espressif — ESP32-S3 TWAI (CAN 2.0) Driver Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/twai.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1181,31 +1294,40 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 300,
     justInTimeCppTopics: ["esp_task_wdt_reset", "nvs_handle_t", "esp_ota_ops"],
+    quickReferenceTips: [
+      "TWDT (Task Watchdog) triggers if high-priority tasks starve IDLE. Use blocking RTOS waits instead of busy loops.",
+      "With bootloader rollback enabled, new OTA apps stay PENDING_VERIFY until esp_ota_mark_app_valid_cancel_rollback() runs.",
+    ],
     resources: {
       videos: [
         {
           title: "OpenTechLab — Sigrok & PulseView Logic Analyzer Protocol Decoding",
           url: "https://www.youtube.com/watch?v=dobU-b0_L1I",
           durationMin: 22,
+          tier: "essentials",
         },
         {
           title: "Andreas Spiess #332 — ESP32 OTA Updates & Debugging Best Practices",
           url: "https://www.youtube.com/watch?v=1pwqS_NUG7Q",
           durationMin: 10,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP32-S3 Over-The-Air (OTA) & Rollback Guide",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/ota.html",
+          tier: "essentials",
         },
         {
           title: "Espressif — Non-Volatile Storage (NVS) Flash Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/storage/nvs_flash.html",
+          tier: "extras",
         },
         {
           title: "sigrok — PulseView Logic Analyzer Documentation",
           url: "https://sigrok.org/wiki/PulseView",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1291,27 +1413,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "ai_agent", "drone"],
     xpReward: 500,
     justInTimeCppTopics: ["100Hz deterministic timer", "lock-free/queue telemetry", "WebSockets"],
+    quickReferenceTips: [
+      "INA226 shunt voltage: V_shunt = I * R_shunt; keep Kelvin sense traces symmetrical and low-inductance.",
+      "Stream high-rate telemetry over persistent WebSockets from a queue rather than polling full HTTP requests.",
+    ],
     resources: {
       videos: [
         {
           title: "Open Green Energy — ESP32 DC Energy & Current Monitoring System",
           url: "https://www.youtube.com/watch?v=uPzeszB0OkI",
           durationMin: 10,
+          tier: "essentials",
         },
         {
           title: "Rui Santos — Build an ESP32 Web Server & Real-Time Control",
           url: "https://www.youtube.com/watch?v=ApGwxX6VVzk",
           durationMin: 8,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Texas Instruments — INA226 High-Side/Low-Side I2C Current & Power Monitor Datasheet",
           url: "https://www.ti.com/lit/ds/symlink/ina226.pdf",
+          tier: "essentials",
         },
         {
           title: "Espressif — ESP-IDF HTTP & WebSocket Server Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/protocols/esp_http_server.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1369,27 +1499,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "drone"],
     xpReward: 250,
     justInTimeCppTopics: [],
+    quickReferenceTips: [
+      "Mechanical torque: tau = r (meters) * F (Newtons). Convert cm to meters first (r_m = r_cm / 100)!",
+      "Thermal rise: T_j = T_amb + P_diss * (R_jc + R_cs + R_sa); lower thermal resistance with heatsinks & airflow.",
+    ],
     resources: {
       videos: [
         {
           title: "EEVblog #105 — Electronics Thermal Heatsink Design Tutorial",
           url: "https://www.youtube.com/watch?v=8ruFVmxf0zs",
           durationMin: 32,
+          tier: "essentials",
         },
         {
           title: "Brogan M. Pratt — How to Calculate Gear Ratios, Torque & RPM",
           url: "https://www.youtube.com/watch?v=8AXEKKXDXNM",
           durationMin: 14,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Texas Instruments — Semiconductor & IC Package Thermal Metrics (SPRA953C)",
           url: "https://www.ti.com/lit/an/spra953c/spra953c.pdf",
+          tier: "essentials",
         },
         {
           title: "FreeCAD — Sketcher Workbench Parametric Constraints Guide",
           url: "https://wiki.freecad.org/Sketcher_Workbench",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1444,27 +1582,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["ai_agent", "drone"],
     xpReward: 250,
     justInTimeCppTopics: ["ESC DShot/PWM", "TMC2209 step/dir"],
+    quickReferenceTips: [
+      "Steppers hold precise open-loop angle steps; BLDC motors require 3-phase ESCs; Brushed DC swaps polarity via H-bridge.",
+      "Size actuator continuous torque with >= 2x safety margin above steady load so windings avoid overheating.",
+    ],
     resources: {
       videos: [
         {
           title: "GreatScott! — Electronic Basics #18: DC & Brushless DC Motor + ESC",
           url: "https://www.youtube.com/watch?v=UteZJ_7C4Mg",
           durationMin: 7,
+          tier: "essentials",
         },
         {
           title: "Motion And Mind — Servo vs DC vs Stepper Motor Selection Guide",
           url: "https://www.youtube.com/watch?v=Yh8I0JUwGQs",
           durationMin: 8,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "SparkFun — Motors and Selecting the Right One",
           url: "https://learn.sparkfun.com/tutorials/motors-and-selecting-the-right-one",
+          tier: "essentials",
         },
         {
           title: "SparkFun — Pulse Width Modulation (PWM) Control Basics",
           url: "https://learn.sparkfun.com/tutorials/pulse-width-modulation",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1519,27 +1665,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "drone"],
     xpReward: 250,
     justInTimeCppTopics: [],
+    quickReferenceTips: [
+      "FDM clearance hole diameter: D_hole = D_shaft + 2 * radial_clearance (remember BOTH sides need radial clearance!).",
+      "Use brass heat-set inserts instead of self-tapping screws into soft PLA/PETG for serviceable panels.",
+    ],
     resources: {
       videos: [
         {
           title: "Maker's Muse — 3D Printer Clearance and Tolerance Testing",
           url: "https://www.youtube.com/watch?v=XnJBpCWf9Mc",
           durationMin: 5,
+          tier: "essentials",
         },
         {
           title: "CNC Kitchen — Threaded Heat-Set Inserts in 3D Prints: Strength & Sizing",
           url: "https://www.youtube.com/watch?v=iR6OBlSzp7I",
           durationMin: 12,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Prusa Knowledge Base — Design Guidelines for 3D Printing (Walls, Clearances, Threads)",
           url: "https://help.prusa3d.com/article/design-guidelines-for-3d-printing_1796",
+          tier: "essentials",
         },
         {
           title: "FreeCAD — PartDesign Workbench Parametric Modeling",
           url: "https://wiki.freecad.org/PartDesign_Workbench",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1599,27 +1753,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "drone"],
     xpReward: 450,
     justInTimeCppTopics: [],
+    quickReferenceTips: [
+      "Drive enclosure walls, standoffs, and connector cutouts from parametric spreadsheets so tolerance tweaks update everything.",
+      "Add PCB standoffs (>=3mm bottom clearance) plus intake/exhaust vent paths across hot buck/MOSFET zones.",
+    ],
     resources: {
       videos: [
         {
           title: "MangoJelly — FreeCAD 1.0 Electronics Enclosure Project for 3D Printing",
           url: "https://www.youtube.com/watch?v=zEKnaifbI6I",
           durationMin: 34,
+          tier: "essentials",
         },
         {
           title: "MangoJelly — FreeCAD 1.0 Box & Snap-Fit Lid with Shape Binders",
           url: "https://www.youtube.com/watch?v=NVwrt9QaW4A",
           durationMin: 26,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "FreeCAD 1.0 — Built-In Assembly Workbench Guide",
           url: "https://wiki.freecad.org/Assembly_Workbench",
+          tier: "essentials",
         },
         {
           title: "FreeCAD — PartDesign Workbench Reference",
           url: "https://wiki.freecad.org/PartDesign_Workbench",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1676,27 +1838,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["drone", "ai_agent"],
     xpReward: 275,
     justInTimeCppTopics: ["signed 16-bit sensor scaling", "rad/s conversion"],
+    quickReferenceTips: [
+      "Quadrature channels A & B sit 90 deg out of phase: lead/lag sequence determines forward vs reverse direction.",
+      "6-axis IMU = 3-axis Accelerometer (m/s^2 gravity + linear accel) + 3-axis Gyroscope (deg/s angular velocity).",
+    ],
     resources: {
       videos: [
         {
           title: "DroneBot Workshop — Using Quadrature Rotary Encoders",
           url: "https://www.youtube.com/watch?v=V1txmR8GXzE",
           durationMin: 32,
+          tier: "essentials",
         },
         {
           title: "RoboXpert — MPU6050 6-Axis IMU with ESP32 I2C Tutorial",
           url: "https://www.youtube.com/watch?v=agU0-NZxYVA",
           durationMin: 7,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP32-S3 Pulse Counter (PCNT) Quadrature Encoder API",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/pcnt.html",
+          tier: "essentials",
         },
         {
           title: "TDK InvenSense — MPU-6000 / MPU-6050 6-Axis IMU Datasheet",
           url: "https://invensense.tdk.com/wp-content/uploads/2015/02/MPU-6000-Datasheet1.pdf",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1752,27 +1922,36 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "drone"],
     xpReward: 275,
     justInTimeCppTopics: ["fixed-point offset", "ADC line fitting", "ring average"],
+    quickReferenceTips: [
+      "12-bit ADC to mV: mV = round(raw * 3300 / 4095). Example: raw = 2048 -> 1650 mV.",
+      "C++ integer scaling rule: ALWAYS cast up via static_cast<uint32_t>(raw) * 3300u BEFORE dividing — 4095 * 3300 overflows int16_t!",
+      "Capture stationary gyro bias at boot and subtract zero-rate offset on every sample.",
+    ],
     resources: {
       videos: [
         {
           title: "MATLAB — Understanding Sensor Fusion Part 2: Calibrating & Fusing Accel, Gyro & Mag",
           url: "https://www.youtube.com/watch?v=0rlvvYgmTvI",
           durationMin: 16,
+          tier: "essentials",
         },
         {
           title: "Scott Lobdell — Implementing & Calibrating an IMU (Accel, Gyro & Bias)",
           url: "https://www.youtube.com/watch?v=T9jXoG0QYIA",
           durationMin: 13,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP32-S3 ADC Calibration Driver (Curve Fitting)",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/adc_calibration.html",
+          tier: "essentials",
         },
         {
           title: "SparkFun — Analog-to-Digital Conversion (Resolution, Noise & Reference)",
           url: "https://learn.sparkfun.com/tutorials/analog-to-digital-conversion",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1828,27 +2007,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["drone"],
     xpReward: 325,
     justInTimeCppTopics: ["atan2f", "LPF alpha", "fixed dt fusion"],
+    quickReferenceTips: [
+      "RC low-pass -3dB cutoff: fc (Hz) = 1 / (2 * pi * R * C). Watch units: nF = 1e-9 F!",
+      "Complementary fusion: angle = alpha * (angle + gyro * dt) + (1 - alpha) * accel_angle balances fast response vs drift.",
+    ],
     resources: {
       videos: [
         {
           title: "Phil's Lab — IMU Sensor Fusion: Kalman vs Complementary Filter",
           url: "https://www.youtube.com/watch?v=euytlGa4WFw",
           durationMin: 3,
+          tier: "essentials",
         },
         {
           title: "Visually Explained — Kalman Filters Intuition & Math",
           url: "https://www.youtube.com/watch?v=IFeCIbljreY",
           durationMin: 11,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP-DSP Signal Processing & Filtering Library",
           url: "https://docs.espressif.com/projects/esp-dsp/en/latest/",
+          tier: "essentials",
         },
         {
           title: "Espressif — ESP-DSP FIR / IIR / Kalman API Reference",
           url: "https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-apis.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -1904,27 +2091,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["ai_agent"],
     xpReward: 300,
     justInTimeCppTopics: ["I2S DMA ring buffers", "PSRAM allocation", "ESP-SR WakeNet"],
+    quickReferenceTips: [
+      "I2S pins: BCLK (bit clock), WS/LRCLK (word select), SD/DOUT (data); tie INMP441 L/R pin cleanly to GND or VCC.",
+      "Run ESP-SR WakeNet locally so microphone audio stays private and streams over Wi-Fi only after wake detection.",
+    ],
     resources: {
       videos: [
         {
           title: "DroneBot Workshop — ESP32 Sound: Working with I2S (INMP441 & MAX98357A)",
           url: "https://www.youtube.com/watch?v=m-MPBjScNRk",
           durationMin: 46,
+          tier: "essentials",
         },
         {
           title: "atomic14 — ESP32 MEMS I2S Microphone Showdown (INMP441)",
           url: "https://www.youtube.com/watch?v=3g7l5bm7fZ8",
           durationMin: 7,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP32-S3 I2S Peripheral Driver Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/i2s.html",
+          tier: "essentials",
         },
         {
           title: "Adafruit — MAX98357A I2S Class-D Mono Amplifier Wiring & Pinout Guide",
           url: "https://learn.adafruit.com/adafruit-max98357-i2s-class-d-mono-amp",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2002,27 +2197,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["ai_agent"],
     xpReward: 550,
     justInTimeCppTopics: ["WebSocket binary audio frames", "JSON tool-call actuator handler"],
+    quickReferenceTips: [
+      "Allocate PSRAM ring buffers for I2S DMA capture so Wi-Fi TCP stalls never drop voice frames.",
+      "Separate audio capture and cloud WebSocket/HTTP streaming into decoupled FreeRTOS tasks.",
+    ],
     resources: {
       videos: [
         {
           title: "Smart Home Circle — ESP32-S3 Voice Assistant with On-Device Wake Word",
           url: "https://www.youtube.com/watch?v=aPP2alIU7Gg",
           durationMin: 19,
+          tier: "essentials",
         },
         {
           title: "Tech Panda — ESP32 AI Voice Assistant with Custom Wake Word",
           url: "https://www.youtube.com/watch?v=4RvgAwG7ydo",
           durationMin: 11,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP-SR Speech Recognition & WakeNet Framework (ESP32-S3)",
           url: "https://docs.espressif.com/projects/esp-sr/en/latest/esp32s3/",
+          tier: "essentials",
         },
         {
           title: "Espressif — ESP32-S3 Wi-Fi Driver & Low-Latency Streaming Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/network/esp_wifi.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2080,27 +2283,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["drone"],
     xpReward: 350,
     justInTimeCppTopics: ["enum class FlightState", "watchdog timers"],
+    quickReferenceTips: [
+      "Safety FSM rule: critical faults latch immediately into DISARMED/FAULT cutting motor power until intentional operator reset.",
+      "Never auto-arm actuators on boot; gate arming behind sensor calibration & RC/host heartbeat checks.",
+    ],
     resources: {
       videos: [
         {
           title: "Quantum Leaps (Miro Samek) — State Machines Part 1: Embedded FSM Architecture",
           url: "https://www.youtube.com/watch?v=EBSxZKjgBXI",
           durationMin: 24,
+          tier: "essentials",
         },
         {
           title: "Gary Explains — How to Implement a Finite State Machine in C",
           url: "https://www.youtube.com/watch?v=AR-y2Kw0THw",
           durationMin: 7,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP32-S3 Task & Interrupt Watchdog Timers (TWDT)",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/wdts.html",
+          tier: "essentials",
         },
         {
           title: "Wikipedia — Finite-State Machine Formal Specification & Safety Transitions",
           url: "https://en.wikipedia.org/wiki/Finite-state_machine",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2156,27 +2367,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["drone"],
     xpReward: 450,
     justInTimeCppTopics: ["C++ classes", "PIDController", "MotorDriver", "IMUSensor"],
+    quickReferenceTips: [
+      "Discrete PI step: out = Kp * err + Ki * (integral + err * dt). Watch dt in seconds (e.g. 0.01s)!",
+      "Anti-windup C++ rule: clamp integral BEFORE adding unbounded error, and clamp final output to [outMin, outMax].",
+    ],
     resources: {
       videos: [
         {
           title: "MATLAB / Brian Douglas — What Is PID Control? (Part 1)",
           url: "https://www.youtube.com/watch?v=wkfEZmsQqiA",
           durationMin: 10,
+          tier: "essentials",
         },
         {
           title: "Phil's Lab #6 — Discrete PID Controller Implementation in Software (Anti-Windup)",
           url: "https://www.youtube.com/watch?v=zOByx3Izf5U",
           durationMin: 20,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP32-S3 MCPWM Motor Control Peripheral Reference",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/mcpwm.html",
+          tier: "essentials",
         },
         {
           title: "Wikipedia — PID Controller (Discrete Form, Anti-Windup & Derivative Filtering)",
           url: "https://en.wikipedia.org/wiki/Proportional%E2%80%93integral%E2%80%93derivative_controller",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2256,27 +2475,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["drone"],
     xpReward: 750,
     justInTimeCppTopics: ["cascaded angle+rate PID", "400Hz+ motor mixing", "blackbox telemetry"],
+    quickReferenceTips: [
+      "Thrust-to-Weight Ratio (TWR) = (4 * single_motor_thrust_g) / total_mass_g. Aim for >= 2.0 for stable hover headroom.",
+      "Always test PID tuning with props off or bolted to a 1-axis tether rig with an instant RC disarm switch.",
+    ],
     resources: {
       videos: [
         {
           title: "Brian Douglas — Drone Control and the Complementary Filter",
           url: "https://www.youtube.com/watch?v=whSw42XddsU",
           durationMin: 11,
+          tier: "essentials",
         },
         {
           title: "MATLAB — Drone Simulation and Control Part 1: Cascaded Loops",
           url: "https://www.youtube.com/watch?v=hGcGPUqB67Q",
           durationMin: 14,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP32-S3 MCPWM ESC Output & DShot/PWM Timing",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/mcpwm.html",
+          tier: "essentials",
         },
         {
           title: "Espressif — ESP-IDF High-Resolution Control Loop Timers (esp_timer)",
           url: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/esp_timer.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2353,27 +2580,36 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "drone"],
     xpReward: 350,
     justInTimeCppTopics: [],
+    quickReferenceTips: [
+      "Pack stored energy (Wh) = cell_count * nominal_cell_V * capacity_Ah (LiFePO4 ~ 3.2V/cell, Li-ion ~ 3.6-3.7V/cell).",
+      "BMS UVLO latch hysteresis: once minCellMv <= 2800mV trips off, keep discharge OFF until minCellMv recovers >= 3150mV.",
+      "Spot-weld nickel strips safely; never solder irons straight onto cell cans.",
+    ],
     resources: {
       videos: [
         {
           title: "GreatScott! — Make Your Own Li-Ion Battery Pack (Spot Welding & BMS)",
           url: "https://www.youtube.com/watch?v=hwhqn4BmC2I",
           durationMin: 7,
+          tier: "essentials",
         },
         {
           title: "GreatScott! — High-Current Battery Pack Engineering (Nickel Strips & BMS)",
           url: "https://www.youtube.com/watch?v=b2sBhDxmPmA",
           durationMin: 11,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Battery University BU-205 — Types of Lithium-ion (NMC vs LiFePO4)",
           url: "https://batteryuniversity.com/article/bu-205-types-of-lithium-ion",
+          tier: "essentials",
         },
         {
           title: "Battery University BU-808 — Prolonging Lithium-Based Battery Life & Safe Cutoffs",
           url: "https://batteryuniversity.com/article/bu-808-how-to-prolong-lithium-based-batteries",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2428,27 +2664,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "drone"],
     xpReward: 325,
     justInTimeCppTopics: [],
+    quickReferenceTips: [
+      "Run ERC (Electrical Rules Check) cleanly before PCB layout — add PWR_FLAG on power rails to avoid false floating-pin errors.",
+      "Cross-verify schematic symbol pin numbers against datasheet footprint pad orientation (especially FETs & regulators).",
+    ],
     resources: {
       videos: [
         {
           title: "Phil's Lab #165 — KiCad 9 Hardware Design Tutorial (1/2 Schematic Capture)",
           url: "https://www.youtube.com/watch?v=O-zNn5k5Bn4",
           durationMin: 116,
+          tier: "essentials",
         },
         {
           title: "DIY Hideout — KiCad Step-by-Step Beginner Schematic Guide",
           url: "https://www.youtube.com/watch?v=d9_-lQq8ShE",
           durationMin: 24,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "KiCad 9 Official Documentation — Eeschema Schematic Editor & ERC",
           url: "https://docs.kicad.org/9.0/en/eeschema/eeschema.html",
+          tier: "essentials",
         },
         {
           title: "KiCad 9 — Getting Started Workflow & Footprints",
           url: "https://docs.kicad.org/9.0/en/getting_started_in_kicad/getting_started_in_kicad.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2503,27 +2747,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "drone"],
     xpReward: 325,
     justInTimeCppTopics: [],
+    quickReferenceTips: [
+      "Size power traces/pours for continuous current + keep an unbroken reference GND plane under fast switching/SPI loops.",
+      "Configure KiCad DRC netclass rules matching your fab house before routing.",
+    ],
     resources: {
       videos: [
         {
           title: "Phil's Lab #166 — KiCad 9 Hardware Design Tutorial (2/2 PCB Layout & Routing)",
           url: "https://www.youtube.com/watch?v=igQWdVGZGpI",
           durationMin: 152,
+          tier: "essentials",
         },
         {
           title: "Phil's Lab #112 — PCB Traces 101 (Current Capacity, Ground Planes & Impedance)",
           url: "https://www.youtube.com/watch?v=xEVntmYLARw",
           durationMin: 30,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "KiCad 9 Official Documentation — PCBnew Layout, Zones & DRC",
           url: "https://docs.kicad.org/9.0/en/pcbnew/pcbnew.html",
+          tier: "essentials",
         },
         {
           title: "Texas Instruments — PCB Design Guidelines for Reduced EMI & High Current (SLYT169)",
           url: "https://www.ti.com/lit/an/slyt169/slyt169.pdf",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2578,27 +2830,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["pd_power_station", "drone"],
     xpReward: 600,
     justInTimeCppTopics: [],
+    quickReferenceTips: [
+      "Maintain strict ESP32-S3 PCB antenna keepout: NO copper pours, traces, or ground planes under/near the RF antenna.",
+      "Run full DRC checks and inspect Gerber/drill plots visually before ordering.",
+    ],
     resources: {
       videos: [
         {
           title: "Phil's Lab #90 — ESP32 + PCB Antenna Hardware Design Tutorial",
           url: "https://www.youtube.com/watch?v=yxU_Kw2de08",
           durationMin: 34,
+          tier: "essentials",
         },
         {
           title: "Predictable Designs — How to Design an ESP32 Custom PCB with KiCad",
           url: "https://www.youtube.com/watch?v=jiJGbWOSdMo",
           durationMin: 23,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Espressif — ESP32-S3 Official Hardware Design Guidelines (Keepout, Power & USB)",
           url: "https://www.espressif.com/sites/default/files/documentation/esp32-s3_hardware_design_guidelines_en.pdf",
+          tier: "essentials",
         },
         {
           title: "KiCad 9 — Gerber & Drill Fabrication Output Reference",
           url: "https://docs.kicad.org/9.0/en/pcbnew/pcbnew.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2655,31 +2915,40 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["compute_pooler", "ai_agent"],
     xpReward: 450,
     justInTimeCppTopics: ["Linux ioctl /dev/i2c", "systemd Restart=always", "cgroups"],
+    quickReferenceTips: [
+      "Linux userspace hardware access goes through kernel nodes like /dev/i2c-* and /dev/spidev*.",
+      "Package always-on robotics services as systemd units with Restart=always and journalctl logging.",
+    ],
     resources: {
       videos: [
         {
           title: "DigiKey / Shawn Hymel — Introduction to Embedded Linux Part 1 (Buildroot)",
           url: "https://www.youtube.com/watch?v=9vsu67uMcko",
           durationMin: 25,
+          tier: "essentials",
         },
         {
           title: "DigiKey / Shawn Hymel — Introduction to Embedded Linux Part 2 (Yocto Project)",
           url: "https://www.youtube.com/watch?v=2-PwskQrZac",
           durationMin: 32,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Linux Kernel Docs — I2C Userspace Device Interface (/dev/i2c)",
           url: "https://docs.kernel.org/i2c/dev-interface.html",
+          tier: "essentials",
         },
         {
           title: "Linux Kernel Docs — SPI Userspace API (/dev/spidev)",
           url: "https://docs.kernel.org/spi/spidev.html",
+          tier: "extras",
         },
         {
           title: "freedesktop.org — systemd.service Unit Configuration Manual",
           url: "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2734,27 +3003,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["compute_pooler"],
     xpReward: 500,
     justInTimeCppTopics: ["WireGuard peer keys", "MTU sizing", "eBPF XDP hooks"],
+    quickReferenceTips: [
+      "Set WireGuard interface MTU ~1420 (or 1380) to leave room for outer UDP/encryption headers and prevent packet blackholes.",
+      "eBPF programs pass in-kernel verifier safety checks before running XDP/tracing hooks natively.",
+    ],
     resources: {
       videos: [
         {
           title: "Christian Lempa — WireGuard & Tailscale Encrypted Mesh VPN Explained",
           url: "https://www.youtube.com/watch?v=Kzyolu9yn0E",
           durationMin: 16,
+          tier: "essentials",
         },
         {
           title: "CNCF / Liz Rice — A Beginner's Guide to eBPF Programming for Networking",
           url: "https://www.youtube.com/watch?v=0p987hCplbk",
           durationMin: 30,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "WireGuard Official Quick Start & Cryptokey Routing",
           url: "https://www.wireguard.com/quickstart/",
+          tier: "essentials",
         },
         {
           title: "eBPF.io — What Is eBPF? Kernel Verification & XDP Overview",
           url: "https://ebpf.io/what-is-ebpf/",
+          tier: "expert",
         },
       ],
       virtualLab: {
@@ -2825,27 +3102,35 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
     unlocksDreamProjects: ["compute_pooler"],
     xpReward: 1000,
     justInTimeCppTopics: ["Ray worker actor scheduling", "MQTT/WebSocket health heartbeat"],
+    quickReferenceTips: [
+      "Cluster throughput (jobs/s) scales linearly for embarrassingly parallel work: total = node_count * jobs_per_node.",
+      "Configure Ray worker CPU/RAM limits and health heartbeats so rogue workloads never OOM-crash edge SBCs.",
+    ],
     resources: {
       videos: [
         {
           title: "GOTO Conferences (Dean Wampler) — Ray: A System for Distributed Applications",
           url: "https://www.youtube.com/watch?v=uPeCk7Wx8HU",
           durationMin: 15,
+          tier: "essentials",
         },
         {
           title: "The Data and AI Guy — Beginner's Guide to Ray Distributed Python",
           url: "https://www.youtube.com/watch?v=FhXfEXUUQp0",
           durationMin: 12,
+          tier: "extras",
         },
       ],
       readings: [
         {
           title: "Ray Core Documentation — Distributed Tasks, Actors & Object Store",
           url: "https://docs.ray.io/en/latest/ray-core/walkthrough.html",
+          tier: "essentials",
         },
         {
           title: "Ray Cluster Documentation — Launching & Managing Multi-Node Clusters",
           url: "https://docs.ray.io/en/latest/cluster/getting-started.html",
+          tier: "expert",
         },
       ],
       virtualLab: {

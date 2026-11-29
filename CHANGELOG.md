@@ -5,6 +5,11 @@ All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are docume
 ## [Unreleased]
 
 ### Added
+- **3-Tier Assessment Difficulty (`Amateur` · `Pro +25%` · `Expert +50%`), Tiered Learning Resources & Progress Reset (`@mechatronics/domain`, `apps/api`, `apps/web`)**:
+  - Added `DifficultyTierSchema` (`amateur`, `pro`, `expert`) and `ResourceTierSchema` (`essentials`, `extras`, `expert`) plus `defaultDifficultyTier`, `highestTierCleared`, and `quickReferenceTips` across schemas, seeds, and CMS forms.
+  - Authored `AMATEUR_NODE_MCQS` (68 plain-English Essentials questions across all 34 modules), `AMATEUR_PHASE_MUTATION_BANK`, `quickReferenceTips` (concrete formulas & C++ syntax tips for every module), and tagged every curated video and reading as `essentials`, `extras`, or `expert`.
+  - Extended `@mechatronics/domain` grading (`Amateur`: 75% pass, zero Magic Smoke lockout/rollback penalties; `Pro`: +25% XP multiplier; `Expert`: extra edge-case invariant check + 85% pass + 50% XP multiplier), incremental tier-upgrade XP bonuses in `testEngineService`, and difficulty selector UI in `AssessmentHub`, `LessonWorkspacePage` (tier filter pills + Quick Formula Reference), and `SettingsPage`.
+  - Added `POST /api/profile/reset-progress` (`clearNotes`, `clearBuildLogs`, `resetInventory` options while keeping curriculum edits intact) with a two-step Danger Zone confirmation workflow in `SettingsPage`.
 - **Milestone 9 — 34-Node Curriculum Upgrade, Thorough 5-Tier Assessments & Cloud C++ Grader Fallback (`@mechatronics/domain`, `apps/api`, `apps/web`)**:
   - Added 4 essential engineering modules: `node_p1_power_protection` (Reverse-Polarity, TVS ESD & Fusing), `node_p2_logic_analyzer_ota` (Logic Analyzer Protocol Decoding, Watchdogs & Signed OTA), `node_p3_dfm_tolerances` (DFM, Clearance Fits, Fasteners & Strain Relief), and `node_p4_sensor_calibration` (2-Point Calibration, IMU Bias/Scale & Ground Loops), plus 2 catalog parts (`logic_analyzer_24mhz`, `buck_converter_5v` → 24 total) and rebalanced 34-node weights (`Σ w_i = 100.0`).
   - Marked Phase 7 as an Optional Capstone Track (`isOptionalTrack: true`) in schemas, seeds, `SkillTreePage`, and `CurriculumManager`.

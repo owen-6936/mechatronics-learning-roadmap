@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { Db, MongoClient } from "mongodb";
-import { CURRICULUM_NODES, getCppChallenge } from "@mechatronics/domain";
+import {
+  AMATEUR_NODE_MCQS,
+  CURRICULUM_NODES,
+  NODE_SPECIFIC_MCQS,
+  generateConceptDrill,
+  getCppChallenge,
+} from "@mechatronics/domain";
 import { buildApp } from "../src/app.js";
 import { hashPassword } from "../src/auth/password.js";
 import { loadEnv } from "../src/config/env.js";
@@ -346,5 +352,155 @@ inline uint16_t adcRawToMv(uint16_t raw, uint16_t vrefMv) {
     });
     expect(gradeMut.statusCode).toBe(200);
     expect(typeof gradeMut.json().score).toBe("number");
+  });
+
+  it("supports Amateur -> Pro (+25%) -> Expert (+50%) tier progression and skips lock/XP penalty on Amateur failure", async () => {
+    const cols = getCollections(db);
+    // Test Amateur failure on a gatekeeper node does not lock or strip XP
+    const bossSessRes = await app.inject({
+      method: "GET",
+      url: "/api/tests/node_p0_boss_sandbox/session?mode=standard&tier=amateur",
+      headers: { cookie: authCookie },
+    });
+    expect(bossSessRes.statusCode).toBe(200);
+    const bossSess = bossSessRes.json();
+    expect(bossSess.tier).toBe("amateur");
+
+    const failBossRes = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p0_boss_sandbox/concept",
+      headers: { cookie: authCookie },
+      payload: {
+        mode: "standard",
+        tier: "amateur",
+        seed: bossSess.seed,
+        answers: [],
+      },
+    });
+    expect(failBossRes.statusCode).toBe(200);
+    expect(failBossRes.json().passed).toBe(false);
+    expect(failBossRes.json().progress.retakeLock).toBeNull();
+
+    // Test Amateur -> Pro -> Expert progression awards incremental XP multipliers cleanly on a fresh node
+    const multSessAma = await app.inject({
+      method: "GET",
+      url: "/api/tests/node_p0_multimeter/session?mode=standard&tier=amateur",
+      headers: { cookie: authCookie },
+    });
+    expect(multSessAma.statusCode).toBe(200);
+    const multNode = (await cols.curriculumNodes.findOne({ _id: "node_p0_multimeter" }))!;
+    const amaCorrect = generateConceptDrill(multNode, multSessAma.json().seed, "standard", "amateur");
+    const amaSubmit = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p0_multimeter/concept",
+      headers: { cookie: authCookie },
+      payload: {
+        mode: "standard",
+        tier: "amateur",
+        seed: multSessAma.json().seed,
+        answers: amaCorrect.map((q) =>
+          q.kind === "numeric"
+            ? { questionId: q.id, numericValue: q.expectedNumber }
+            : { questionId: q.id, selectedOptionId: q.expectedOptionId }
+        ),
+      },
+    });
+    expect(amaSubmit.statusCode).toBe(200);
+    expect(amaSubmit.json().passed).toBe(true);
+    expect(amaSubmit.json().progress.highestTierCleared).toBe("amateur");
+    expect(amaSubmit.json().xpDelta).toBe(Math.round(multNode.xpReward * 0.4 * 1.0));
+
+    // Upgrade to Pro (+25% bonus delta)
+    const multSessPro = await app.inject({
+      method: "GET",
+      url: "/api/tests/node_p0_multimeter/session?mode=standard&tier=pro",
+      headers: { cookie: authCookie },
+    });
+    const proCorrect = generateConceptDrill(multNode, multSessPro.json().seed, "standard", "pro");
+    const proSubmit = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p0_multimeter/concept",
+      headers: { cookie: authCookie },
+      payload: {
+        mode: "standard",
+        tier: "pro",
+        seed: multSessPro.json().seed,
+        answers: proCorrect.map((q) =>
+          q.kind === "numeric"
+            ? { questionId: q.id, numericValue: q.expectedNumber }
+            : { questionId: q.id, selectedOptionId: q.expectedOptionId }
+        ),
+      },
+    });
+    expect(proSubmit.statusCode).toBe(200);
+    expect(proSubmit.json().progress.highestTierCleared).toBe("pro");
+    expect(proSubmit.json().xpDelta).toBe(Math.round(multNode.xpReward * 0.4 * 0.25));
+
+    // Upgrade to Expert (+50% total bonus delta)
+    const multSessExp = await app.inject({
+      method: "GET",
+      url: "/api/tests/node_p0_multimeter/session?mode=standard&tier=expert",
+      headers: { cookie: authCookie },
+    });
+    const expCorrect = generateConceptDrill(multNode, multSessExp.json().seed, "standard", "expert");
+    const expSubmit = await app.inject({
+      method: "POST",
+      url: "/api/tests/node_p0_multimeter/concept",
+      headers: { cookie: authCookie },
+      payload: {
+        mode: "standard",
+        tier: "expert",
+        seed: multSessExp.json().seed,
+        answers: expCorrect.map((q) =>
+          q.kind === "numeric"
+            ? { questionId: q.id, numericValue: q.expectedNumber }
+            : { questionId: q.id, selectedOptionId: q.expectedOptionId }
+        ),
+      },
+    });
+    expect(expSubmit.statusCode).toBe(200);
+    expect(expSubmit.json().progress.highestTierCleared).toBe("expert");
+    expect(expSubmit.json().xpDelta).toBe(Math.round(multNode.xpReward * 0.4 * 0.25));
+
+    expect(Object.keys(AMATEUR_NODE_MCQS)).toHaveLength(34);
+    expect(Object.keys(NODE_SPECIFIC_MCQS)).toHaveLength(34);
+  });
+
+  it("resets learning progress via POST /api/profile/reset-progress while preserving notes by default and leaving curriculum intact", async () => {
+    const cols = getCollections(db);
+    await cols.userProgress.updateOne(
+      { _id: "node_p0_soldering" },
+      { $set: { notes: "My personal soldering tip notes" } }
+    );
+
+    const resetPreserveNotes = await app.inject({
+      method: "POST",
+      url: "/api/profile/reset-progress",
+      headers: { cookie: authCookie },
+      payload: { clearNotes: false, clearBuildLogs: false, resetInventory: false },
+    });
+    expect(resetPreserveNotes.statusCode).toBe(200);
+    const body1 = resetPreserveNotes.json();
+    expect(body1.ok).toBe(true);
+    expect(body1.profile.gamification.totalXp).toBe(0);
+    expect(body1.nodesReset).toBe(34);
+
+    const preservedSolder = await cols.userProgress.findOne({ _id: "node_p0_soldering" });
+    expect(preservedSolder?.notes).toBe("My personal soldering tip notes");
+    expect(preservedSolder?.earnedXp).toBe(0);
+    expect(preservedSolder?.status).toBe("available");
+    expect(await cols.testAttempts.countDocuments({})).toBe(0);
+    expect(await cols.curriculumNodes.countDocuments({})).toBe(34);
+
+    // Confirm clearNotes: true wipes notes as requested
+    const resetClearNotes = await app.inject({
+      method: "POST",
+      url: "/api/profile/reset-progress",
+      headers: { cookie: authCookie },
+      payload: { clearNotes: true },
+    });
+    expect(resetClearNotes.statusCode).toBe(200);
+    const clearedSolder = await cols.userProgress.findOne({ _id: "node_p0_soldering" });
+    expect(clearedSolder?.notes).toBe("");
   });
 });
