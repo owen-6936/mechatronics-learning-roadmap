@@ -40,6 +40,10 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [warmupAnswers, setWarmupAnswers] = useState<Record<string, string>>({});
   const [warmupChecked, setWarmupChecked] = useState<Record<string, boolean>>({});
+  const [savingKeys, setSavingKeys] = useState<Record<string, boolean>>({});
+  const [savedSyncMap, setSavedSyncMap] = useState<
+    Record<string, { xpAwarded: number; offline?: boolean }>
+  >({});
   const [loading, setLoading] = useState(true);
 
   const loadAll = async () => {
@@ -53,6 +57,32 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
       setQueue(qRes);
       setWarmup(wRes.items);
       setMixed(mRes);
+
+      const initialAnswers: Record<string, string> = {};
+      const initialChecked: Record<string, boolean> = {};
+      const initialSaved: Record<string, { xpAwarded: number; offline?: boolean }> = {};
+      const hydrateItems = (
+        list: WarmupItem[],
+        source: "warmup" | "mixed_signal"
+      ) => {
+        for (const item of list) {
+          if (!item.question || !item.savedAnswer) continue;
+          const key = `${source}:${item.nodeId}:${item.question.id}`;
+          if (item.savedAnswer.selectedOptionId) {
+            initialAnswers[key] = item.savedAnswer.selectedOptionId;
+          } else if (item.savedAnswer.numericValue !== undefined) {
+            initialAnswers[key] = String(item.savedAnswer.numericValue);
+          }
+          initialChecked[key] = true;
+          initialSaved[key] = { xpAwarded: 0 };
+        }
+      };
+      hydrateItems(wRes.items, "warmup");
+      hydrateItems(mRes.items, "mixed_signal");
+
+      setWarmupAnswers((prev) => ({ ...initialAnswers, ...prev }));
+      setWarmupChecked((prev) => ({ ...initialChecked, ...prev }));
+      setSavedSyncMap((prev) => ({ ...initialSaved, ...prev }));
     } finally {
       setLoading(false);
     }
@@ -96,7 +126,77 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
     );
   }
 
-  const renderDrillList = (items: WarmupItem[]) => (
+  const handleCheckDrill = async (
+    item: WarmupItem,
+    source: "warmup" | "mixed_signal"
+  ) => {
+    const q = item.question;
+    if (!q) return;
+    const key = `${source}:${item.nodeId}:${q.id}`;
+    const selected = warmupAnswers[key];
+    if (selected === undefined || selected.trim() === "") return;
+
+    const isCorrect =
+      q.kind === "mcq"
+        ? selected === q.expectedOptionId
+        : q.expectedNumber !== undefined &&
+          Number.isFinite(Number(selected)) &&
+          Math.abs(Number(selected) - q.expectedNumber) <= (q.tolerance ?? 0.05);
+
+    setWarmupChecked((prev) => ({ ...prev, [key]: true }));
+    if (savedSyncMap[key]) return;
+
+    setSavingKeys((prev) => ({ ...prev, [key]: true }));
+    setOfflineNotice(null);
+    const seed =
+      item.seed ??
+      `${source === "warmup" ? "warmup" : "mixed"}-${new Date().toISOString().slice(0, 10)}`;
+
+    try {
+      const res = await reviewsApi.submitDrillAttempt({
+        nodeId: item.nodeId,
+        source,
+        seed,
+        questionId: q.id,
+        correct: isCorrect,
+        ...(q.kind === "mcq"
+          ? { selectedOptionId: selected }
+          : { numericValue: Number(selected) }),
+        mistakeTag: q.mistakeTag,
+      });
+      setSavedSyncMap((prev) => ({
+        ...prev,
+        [key]: { xpAwarded: res.xpAwarded },
+      }));
+      await refreshProfile();
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
+        await enqueueSyncEvent({
+          clientEventId: crypto.randomUUID(),
+          type: "review_submission",
+          nodeId: item.nodeId,
+          rating: isCorrect ? 3 : 1,
+          occurredAt: new Date().toISOString(),
+        });
+        setSavedSyncMap((prev) => ({
+          ...prev,
+          [key]: { xpAwarded: 0, offline: true },
+        }));
+        setOfflineNotice(
+          "Saved drill review offline in IndexedDB — will sync when reconnected."
+        );
+      } else {
+        setOfflineNotice(err.message);
+      }
+    } finally {
+      setSavingKeys((prev) => ({ ...prev, [key]: false }));
+    }
+  };
+
+  const renderDrillList = (
+    items: WarmupItem[],
+    source: "warmup" | "mixed_signal"
+  ) => (
     <div className="space-y-4">
       {items.length === 0 ? (
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-xs text-slate-400">
@@ -106,27 +206,34 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
         items.map((item) => {
           const q = item.question;
           if (!q) return null;
-          const selected = warmupAnswers[item.nodeId];
-          const checked = warmupChecked[item.nodeId];
+          const key = `${source}:${item.nodeId}:${q.id}`;
+          const selected = warmupAnswers[key];
+          const checked = warmupChecked[key];
+          const saving = Boolean(savingKeys[key]);
+          const syncState = savedSyncMap[key];
+          const mistakeTags = item.mistakeTags ?? [];
           const isCorrect =
             q.kind === "mcq"
               ? selected === q.expectedOptionId
               : q.expectedNumber !== undefined &&
+                selected !== undefined &&
+                selected.trim() !== "" &&
+                Number.isFinite(Number(selected)) &&
                 Math.abs(Number(selected) - q.expectedNumber) <=
                   (q.tolerance ?? 0.05);
 
           return (
             <div
-              key={`${item.nodeId}-${q.id}`}
+              key={`${source}-${item.nodeId}-${q.id}`}
               className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 text-xs sm:p-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-cyan-400">
                   Phase {item.phase} · {item.title}
                 </span>
-                {item.mistakeTags.length > 0 && (
+                {mistakeTags.length > 0 && (
                   <span className="rounded bg-rose-500/15 px-2 py-0.5 font-mono text-[11px] text-rose-300">
-                    Weakness: {item.mistakeTags.join(", ")}
+                    Weakness: {mistakeTags.join(", ")}
                   </span>
                 )}
               </div>
@@ -142,13 +249,14 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
                     >
                       <input
                         type="radio"
-                        name={`w-${item.nodeId}`}
+                        name={key}
                         value={opt.id}
+                        disabled={Boolean(syncState)}
                         checked={selected === opt.id}
                         onChange={() =>
                           setWarmupAnswers((prev) => ({
                             ...prev,
-                            [item.nodeId]: opt.id,
+                            [key]: opt.id,
                           }))
                         }
                         className="mt-0.5"
@@ -161,11 +269,12 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
                 <input
                   type="number"
                   step="any"
+                  disabled={Boolean(syncState)}
                   value={selected ?? ""}
                   onChange={(e) =>
                     setWarmupAnswers((prev) => ({
                       ...prev,
-                      [item.nodeId]: e.target.value,
+                      [key]: e.target.value,
                     }))
                   }
                   placeholder="Calculated value"
@@ -173,19 +282,34 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
                 />
               )}
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() =>
-                    setWarmupChecked((prev) => ({
-                      ...prev,
-                      [item.nodeId]: true,
-                    }))
+                  disabled={
+                    saving ||
+                    Boolean(syncState) ||
+                    selected === undefined ||
+                    selected.trim() === ""
                   }
-                  className="rounded-lg bg-cyan-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-cyan-400"
+                  onClick={() => void handleCheckDrill(item, source)}
+                  className="rounded-lg bg-cyan-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Check Answer
+                  {syncState
+                    ? "Saved & Synced"
+                    : saving
+                      ? "Saving..."
+                      : "Check Answer"}
                 </button>
+                {syncState && (
+                  <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {syncState.offline
+                      ? "Queued Offline"
+                      : syncState.xpAwarded > 0
+                        ? `Saved & Synced (+${syncState.xpAwarded} XP · FSRS updated)`
+                        : "Saved & Synced"}
+                  </span>
+                )}
                 {checked && (
                   <span
                     className={
@@ -380,7 +504,7 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
         </div>
       )}
 
-      {tab === "warmup" && renderDrillList(warmup)}
+      {tab === "warmup" && renderDrillList(warmup, "warmup")}
       {tab === "mixed" && (
         <div className="space-y-4">
           <div className="flex items-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-200">
@@ -390,7 +514,7 @@ export function RevisionHubPage({ refreshProfile }: RevisionHubPageProps) {
               drill across unlocked phases.
             </span>
           </div>
-          {renderDrillList(mixed?.items ?? [])}
+          {renderDrillList(mixed?.items ?? [], "mixed_signal")}
         </div>
       )}
     </div>

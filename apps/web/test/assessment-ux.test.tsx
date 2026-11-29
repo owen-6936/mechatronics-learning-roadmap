@@ -248,7 +248,8 @@ describe("AssessmentHub UX, Scenario Mutation History & Interactive Rubric", () 
     expect(mutateSpy).toHaveBeenCalledWith(
       "node_p0_soldering",
       "standard",
-      expect.arrayContaining([expect.stringContaining("12AWG solder ball up")])
+      expect.arrayContaining([expect.stringContaining("12AWG solder ball up")]),
+      "amateur"
     );
     expect(
       screen.getByText(/Holding a 400C iron on a small pad for 12s/i)
@@ -285,5 +286,31 @@ describe("AssessmentHub UX, Scenario Mutation History & Interactive Rubric", () 
     expect(
       await screen.findByRole("button", { name: /Submit Bench Proof \(HIL\)/i })
     ).toBeInTheDocument();
+
+    // Renders Quick Formula & Syntax Reference card, resource tier filter pills, and Assessment tier switcher
+    expect(
+      screen.getByText(/Quick Formula & Syntax Reference/i)
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Expert$/i }));
+    expect(
+      screen.getByText(/All About Circuits — DC Basics & Circuit Continuity/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Adafruit Guide to Excellent Soldering/i)
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^All$/i }));
+    expect(
+      screen.getByText(/Adafruit Guide to Excellent Soldering/i)
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Pro \+25%/i }));
+    await waitFor(() =>
+      expect(testsApi.getSession).toHaveBeenCalledWith(
+        "node_p0_soldering",
+        "standard",
+        undefined,
+        "pro"
+      )
+    );
   });
 });

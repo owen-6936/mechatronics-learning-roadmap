@@ -44,6 +44,12 @@ export const HintAggressivenessSchema = z.enum([
 ]);
 export type HintAggressiveness = z.infer<typeof HintAggressivenessSchema>;
 
+export const DifficultyTierSchema = z.enum(["amateur", "pro", "expert"]);
+export type DifficultyTier = z.infer<typeof DifficultyTierSchema>;
+
+export const ResourceTierSchema = z.enum(["essentials", "extras", "expert"]);
+export type ResourceTier = z.infer<typeof ResourceTierSchema>;
+
 export const NodeStatusSchema = z.enum([
   "locked",
   "available",

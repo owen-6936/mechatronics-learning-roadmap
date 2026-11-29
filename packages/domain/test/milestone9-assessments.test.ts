@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AMATEUR_NODE_MCQS,
   CPP_CHALLENGES,
   CURRICULUM_NODES,
   NODE_SPECIFIC_MCQS,
@@ -247,5 +248,41 @@ describe("Milestone 9: 34-Node Assessments, C++ Bank & Hardcore Differentiation"
         expect(basePrompts.has(mq.prompt)).toBe(false);
       }
     }
+  });
+
+  it("provides Amateur MCQs, resource tier tags, and quickReferenceTips across all 34 nodes, and scales tiers cleanly", () => {
+    for (const node of CURRICULUM_NODES) {
+      const amateurBank = AMATEUR_NODE_MCQS[node._id];
+      expect(amateurBank?.length, `Missing AMATEUR_NODE_MCQS for ${node._id}`).toBeGreaterThanOrEqual(2);
+      expect(node.quickReferenceTips?.length, `Missing quickReferenceTips for ${node._id}`).toBeGreaterThanOrEqual(2);
+      for (const vid of node.resources.videos) {
+        expect(["essentials", "extras", "expert"]).toContain(vid.tier);
+      }
+      for (const rd of node.resources.readings) {
+        expect(["essentials", "extras", "expert"]).toContain(rd.tier);
+      }
+    }
+
+    const solderNode = CURRICULUM_NODES.find((n) => n._id === "node_p0_soldering")!;
+    const amateurDrills = generateConceptDrill(solderNode, "tier-seed", "standard", "amateur");
+    const proDrills = generateConceptDrill(solderNode, "tier-seed", "standard", "pro");
+    const expertDrills = generateConceptDrill(solderNode, "tier-seed", "standard", "expert");
+
+    expect(amateurDrills.some((q) => q.id.startsWith("q_ama_"))).toBe(true);
+    expect(proDrills.some((q) => q.id.startsWith("q_solder"))).toBe(true);
+    expect(expertDrills.length).toBe(proDrills.length + 1);
+
+    // Amateur tier skips Magic Smoke traps on wrong answers
+    const amateurWrongAnswers = amateurDrills.map((q) => ({
+      questionId: q.id,
+      selectedOptionId: q.options?.find((o) => o.id !== q.expectedOptionId)?.id ?? "c",
+    }));
+    const amateurGraded = gradeConceptDrill(solderNode, amateurDrills, amateurWrongAnswers, "standard", "amateur");
+    expect(amateurGraded.magicSmokeTriggered).toBe(false);
+
+    // Amateur mutated drill uses plain-English amateur mutation bank
+    const mutatedAma = generateMutatedConceptDrill(solderNode, "mut-ama-1", "standard", "amateur");
+    expect(mutatedAma.scenarioPrompt).toContain("AMATEUR");
+    expect(mutatedAma.questions.length).toBeGreaterThanOrEqual(2);
   });
 });

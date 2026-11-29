@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   ClassNameSchema,
+  DifficultyTierSchema,
   DomainKeySchema,
   DreamProjectIdSchema,
   HardwareAccessModeSchema,
@@ -81,6 +82,7 @@ export const ProfileSettingsSchema = z.object({
     timezone: z.string().min(1),
   }),
   hintAggressiveness: HintAggressivenessSchema,
+  defaultDifficultyTier: DifficultyTierSchema.optional(),
 });
 export type ProfileSettings = z.infer<typeof ProfileSettingsSchema>;
 

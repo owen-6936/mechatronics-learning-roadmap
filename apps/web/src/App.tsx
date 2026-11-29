@@ -209,7 +209,12 @@ export function App() {
             <Route path="/tree" element={<SkillTreePage />} />
             <Route
               path="/node/:nodeId"
-              element={<LessonWorkspacePage onProfileRefresh={refreshProfile} />}
+              element={
+                <LessonWorkspacePage
+                  onProfileRefresh={refreshProfile}
+                  defaultDifficultyTier={profile?.settings.defaultDifficultyTier}
+                />
+              }
             />
             <Route
               path="/reviews"

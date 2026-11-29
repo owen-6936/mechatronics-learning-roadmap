@@ -88,6 +88,7 @@ export interface AIProvider {
     node: CurriculumNode;
     seed: string;
     mode: "standard" | "hardcore";
+    tier?: "amateur" | "pro" | "expert";
     previousPrompts?: string[];
   }): Promise<{
     scenarioPrompt: string;
@@ -245,13 +246,19 @@ export class DeterministicFallbackProvider implements AIProvider {
     node: CurriculumNode;
     seed: string;
     mode: "standard" | "hardcore";
+    tier?: "amateur" | "pro" | "expert";
     previousPrompts?: string[];
   }): Promise<{
     scenarioPrompt: string;
     questions: DrillQuestion[];
     provider: "local" | "cloud" | "deterministic";
   }> {
-    const gen = generateMutatedConceptDrill(input.node, input.seed, input.mode);
+    const gen = generateMutatedConceptDrill(
+      input.node,
+      input.seed,
+      input.mode,
+      input.tier ?? "pro"
+    );
     return { ...gen, provider: "deterministic" };
   }
 
@@ -705,13 +712,21 @@ export class OpenAICompatibleAIProvider implements AIProvider {
     node: CurriculumNode;
     seed: string;
     mode: "standard" | "hardcore";
+    tier?: "amateur" | "pro" | "expert";
     previousPrompts?: string[];
   }): Promise<{
     scenarioPrompt: string;
     questions: DrillQuestion[];
     provider: "local" | "cloud" | "deterministic";
   }> {
-    const targetCount = input.mode === "hardcore" ? 3 : 2;
+    const tier = input.tier ?? "pro";
+    const targetCount = input.mode === "hardcore" || tier === "expert" ? 3 : 2;
+    const tierGuidance =
+      tier === "amateur"
+        ? "AMATEUR TIER: Write clear, plain-English foundational questions answerable from beginner essentials (avoid obscure edge jargon or punitive tricks)."
+        : tier === "expert"
+          ? "EXPERT TIER: Include boundary failure modes, datasheet corner cases, and thermal/timing stress traps."
+          : "PRO TIER: Focus on applied bench debugging, hardware datasheets, and practical troubleshooting.";
     const res = await this.structuredChat(
       "mutated_drills",
       {
@@ -761,8 +776,8 @@ export class OpenAICompatibleAIProvider implements AIProvider {
         },
       },
       AiMutatedDrillsSchema,
-      "You are a senior ESP32-S3 mechatronics bench examiner. Create brand-new practical fault-diagnosis MCQs with 3 realistic distinct engineering choices (id 'a','b','c') and 1 unambiguous correct choice matching physics/electronics/firmware reality. Never repeat previousPrompts.",
-      `Module: ${input.node.title}\nSummary: ${input.node.summary}\nKey Concepts: ${input.node.feynmanRubric.keyConcepts.join(", ")}\nMode: ${input.mode} (generate ${targetCount} new questions)\nSeed: ${input.seed}\nDo NOT repeat these prompts: ${JSON.stringify(input.previousPrompts ?? [])}`
+      `You are a senior ESP32-S3 mechatronics bench examiner. ${tierGuidance} Create brand-new practical fault-diagnosis MCQs with 3 realistic distinct choices (id 'a','b','c') and 1 unambiguous correct choice matching physics/electronics/firmware reality. Never repeat previousPrompts.`,
+      `Module: ${input.node.title}\nSummary: ${input.node.summary}\nKey Concepts: ${input.node.feynmanRubric.keyConcepts.join(", ")}\nDifficulty Tier: ${tier}\nMode: ${input.mode} (generate ${targetCount} new questions)\nSeed: ${input.seed}\nDo NOT repeat these prompts: ${JSON.stringify(input.previousPrompts ?? [])}`
     );
 
     const normalized: DrillQuestion[] = res.questions.map((q, idx) => {
@@ -918,6 +933,7 @@ export class ResilientAIProvider {
     node: CurriculumNode;
     seed: string;
     mode: "standard" | "hardcore";
+    tier?: "amateur" | "pro" | "expert";
     previousPrompts?: string[];
   }): Promise<{
     scenarioPrompt: string;

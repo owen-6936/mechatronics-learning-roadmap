@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type {
   CurriculumNode,
+  DifficultyTier,
   TestAttempt,
   UserProgress,
 } from "@mechatronics/domain";
@@ -39,6 +40,7 @@ interface AssessmentHubProps {
   node: CurriculumNode;
   progress: UserProgress | null;
   liveRetrievability: number;
+  defaultTier?: DifficultyTier;
   onUpdated: () => Promise<void>;
   onTabChange?: (tab: AssessmentTab) => void;
   requestedTab?: { tab: AssessmentTab; nonce: number } | null;
@@ -77,13 +79,21 @@ export function AssessmentHub({
   node,
   progress,
   liveRetrievability,
+  defaultTier,
   onUpdated,
   onTabChange,
   requestedTab,
 }: AssessmentHubProps) {
   const [session, setSession] = useState<TestSessionResponse | null>(null);
   const [mode, setMode] = useState<"standard" | "hardcore">("standard");
+  const [tier, setTier] = useState<DifficultyTier>(defaultTier ?? "amateur");
   const [tab, setTab] = useState<AssessmentTab>("concept");
+
+  useEffect(() => {
+    if (defaultTier) {
+      setTier(defaultTier);
+    }
+  }, [defaultTier]);
   const hubRef = useRef<HTMLElement>(null);
   const outcomeRef = useRef<HTMLDivElement>(null);
   const onTabChangeRef = useRef(onTabChange);
@@ -137,12 +147,15 @@ export function AssessmentHub({
   const [feynmanText, setFeynmanText] = useState("");
   const [mutatedScenario, setMutatedScenario] = useState<string | null>(null);
 
-  const loadSession = async (nextMode: "standard" | "hardcore") => {
+  const loadSession = async (
+    nextMode: "standard" | "hardcore",
+    nextTier: DifficultyTier
+  ) => {
     setLoading(true);
     setErrorMsg(null);
     try {
       const [s, attemptRes] = await Promise.all([
-        testsApi.getSession(node._id, nextMode),
+        testsApi.getSession(node._id, nextMode, undefined, nextTier),
         testsApi.getAttempts(node._id).catch(() => ({ attempts: [] })),
       ]);
       setSession(s);
@@ -188,9 +201,9 @@ export function AssessmentHub({
     setRemedialChoice("");
     setRemedialFeedback(null);
     setPassedSeed(null);
-    void loadSession(mode);
+    void loadSession(mode, tier);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [node._id, mode]);
+  }, [node._id, mode, tier]);
 
   useEffect(() => {
     if (outcome) {
@@ -208,12 +221,13 @@ export function AssessmentHub({
     try {
       const previousPrompts = session.drillQuestions.map((q) => q.prompt);
       const [mutatedRes, attemptRes] = await Promise.all([
-        testsApi.mutateDrill(node._id, mode, previousPrompts),
+        testsApi.mutateDrill(node._id, mode, previousPrompts, tier),
         testsApi.getAttempts(node._id).catch(() => ({ attempts })),
       ]);
       setSession({
         ...session,
         mode: mutatedRes.mode,
+        tier: mutatedRes.tier ?? tier,
         seed: mutatedRes.seed,
         sessionId: mutatedRes.sessionId,
         expiresAt: mutatedRes.expiresAt,
@@ -237,7 +251,7 @@ export function AssessmentHub({
     setOutcome(res);
     await onUpdated();
     const [fresh, attemptRes] = await Promise.all([
-      testsApi.getSession(node._id, mode, session?.seed),
+      testsApi.getSession(node._id, mode, session?.seed, tier),
       testsApi.getAttempts(node._id).catch(() => ({ attempts: [] })),
     ]);
     setSession(fresh);
@@ -272,6 +286,7 @@ export function AssessmentHub({
       });
       const res = await testsApi.submitConcept(node._id, {
         mode,
+        tier,
         seed: session.seed,
         ...(session.sessionId ? { sessionId: session.sessionId } : {}),
         answers: payloadAnswers,
@@ -466,17 +481,61 @@ export function AssessmentHub({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-white">
-            5-Tier Skill-Testing &amp; Mastery Engine
+          <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-white">
+            <span>5-Tier Skill-Testing &amp; Mastery Engine</span>
+            {(progress?.highestTierCleared || session.highestTierCleared) && (
+              <span className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-emerald-300">
+                Cleared:{" "}
+                {progress?.highestTierCleared ?? session.highestTierCleared}
+              </span>
+            )}
           </h2>
           <p className="text-xs text-slate-400">
-            Pass Exam/Audit ({node.isGatekeeper ? "85%+" : "75%+"}), Virtual/HIL
-            Lab, and Feynman Check to unlock downstream nodes and reach{" "}
-            <strong className="text-emerald-300">Mastered</strong>.
+            Pass Exam/Audit (
+            {mode === "hardcore" || tier === "expert"
+              ? "85%+"
+              : tier === "amateur"
+                ? "75%+"
+                : node.isGatekeeper
+                  ? "85%+"
+                  : "75%+"}
+            ), Virtual/HIL Lab, and Feynman Check to unlock downstream nodes and
+            reach <strong className="text-emerald-300">Mastered</strong>.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5 text-[11px]"
+            role="group"
+            aria-label="Assessment difficulty tier"
+          >
+            {(
+              [
+                { id: "amateur", label: "Amateur" },
+                { id: "pro", label: "Pro +25%" },
+                { id: "expert", label: "Expert +50%" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTier(opt.id)}
+                className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                  tier === opt.id
+                    ? opt.id === "expert"
+                      ? "bg-amber-500/25 text-amber-200"
+                      : opt.id === "pro"
+                        ? "bg-cyan-500/25 text-cyan-200"
+                        : "bg-emerald-500/25 text-emerald-200"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           {mode === "hardcore" && (
             <span className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-rose-200">
               Hardcore: Extra Edge-Case + 85% Pass
@@ -1155,6 +1214,11 @@ export function AssessmentHub({
                     <span className="font-mono text-[11px] text-cyan-300">
                       {att.testType.replace("_", " ")}
                     </span>
+                    {att.tier && (
+                      <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-cyan-200">
+                        {att.tier}
+                      </span>
+                    )}
                     {att.seed && (
                       <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
                         seed: {att.seed}

@@ -9,10 +9,14 @@ import {
   InventoryItemSchema,
   ProfileSettingsSchema,
   STARTER_PARTS_CATALOG,
+  createInitialFsrsCard,
   evaluateNodeHardwareReadiness,
+  type Profile,
+  type UserProgress,
 } from "@mechatronics/domain";
 import { requireAuth } from "../auth/authPlugin.js";
 import { getCollections } from "../db/mongo.js";
+import { buildInitialProfile } from "../db/seed.js";
 import { recomputeAndPersistSnapshot } from "../services/masteryService.js";
 
 const UpdateProfileSchema = z.object({
@@ -28,6 +32,12 @@ const UpdateInventorySchema = z.object({
 const StartSprintSchema = z.object({
   domain: DomainKeySchema,
   durationDays: z.number().int().min(1).max(14).default(7),
+});
+
+const ResetProgressSchema = z.object({
+  clearNotes: z.boolean().default(false),
+  clearBuildLogs: z.boolean().default(false),
+  resetInventory: z.boolean().default(false),
 });
 
 export async function registerProfileRoutes(
@@ -372,6 +382,83 @@ export async function registerProfileRoutes(
           : [...chronological, livePoint];
 
       return reply.send(GrowthTimelineResponseSchema.parse({ points }));
+    }
+  );
+
+  app.post(
+    "/api/profile/reset-progress",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const body = ResetProgressSchema.parse(request.body ?? {});
+      const now = new Date();
+      const nowIso = now.toISOString();
+
+      const [existingProfile, activeNodes, existingProgress] = await Promise.all([
+        cols.profile.findOne({ _id: "solo_profile" }),
+        cols.curriculumNodes.find({}).sort({ phase: 1, order: 1 }).toArray(),
+        cols.userProgress.find({}).toArray(),
+      ]);
+
+      const notesByNodeId = new Map(
+        existingProgress.map((p) => [p._id, p.notes ?? ""])
+      );
+
+      const baseProfile = buildInitialProfile(now);
+      const resetProfile: Profile = {
+        ...baseProfile,
+        ...(existingProfile
+          ? {
+              displayName: existingProfile.displayName,
+              targetDreamProjects: existingProfile.targetDreamProjects,
+              settings: existingProfile.settings,
+              inventory: body.resetInventory
+                ? baseProfile.inventory
+                : existingProfile.inventory,
+            }
+          : {}),
+        activeFocusedSprint: null,
+        updatedAt: nowIso,
+      };
+
+      await Promise.all([
+        cols.profile.replaceOne({ _id: "solo_profile" }, resetProfile, {
+          upsert: true,
+        }),
+        cols.testAttempts.deleteMany({}),
+        cols.reviewLogs.deleteMany({}),
+        db.collection("exam_sessions").deleteMany({}),
+        ...(body.clearBuildLogs ? [cols.engineeringLogs.deleteMany({})] : []),
+      ]);
+
+      await cols.userProgress.deleteMany({});
+      const freshProgress: UserProgress[] = activeNodes.map((node) => ({
+        _id: node._id,
+        status: node.prerequisites.length === 0 ? "available" : "locked",
+        masteryScore: 0,
+        examDebugScore: 0,
+        labHilScore: 0,
+        earnedXp: 0,
+        virtualLabCompleted: false,
+        hardwareLabVerified: false,
+        feynmanPassed: false,
+        preFlightCompleted: false,
+        retakeLock: null,
+        fsrsCard: createInitialFsrsCard(now),
+        notes: body.clearNotes ? "" : notesByNodeId.get(node._id) ?? "",
+        updatedAt: nowIso,
+      }));
+
+      if (freshProgress.length > 0) {
+        await cols.userProgress.insertMany(freshProgress, { ordered: false });
+      }
+
+      const { profile } = await recomputeAndPersistSnapshot(db, now);
+      return reply.send({
+        ok: true,
+        resetAt: nowIso,
+        nodesReset: freshProgress.length,
+        profile,
+      });
     }
   );
 }

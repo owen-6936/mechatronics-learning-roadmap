@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import type { DifficultyTier, ResourceTier } from "@mechatronics/domain";
 import {
   ArrowLeft,
   BookOpen,
@@ -26,10 +27,30 @@ import { enqueueSyncEvent } from "../offline/syncManager";
 
 interface LessonWorkspacePageProps {
   onProfileRefresh?: () => Promise<void>;
+  defaultDifficultyTier?: DifficultyTier;
 }
+
+const RESOURCE_TIER_BADGE: Record<
+  ResourceTier,
+  { label: string; badgeClass: string }
+> = {
+  essentials: {
+    label: "Essentials",
+    badgeClass: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  },
+  extras: {
+    label: "Extras",
+    badgeClass: "border-cyan-500/40 bg-cyan-500/15 text-cyan-300",
+  },
+  expert: {
+    label: "Expert",
+    badgeClass: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  },
+};
 
 export function LessonWorkspacePage({
   onProfileRefresh,
+  defaultDifficultyTier,
 }: LessonWorkspacePageProps = {}) {
   const { nodeId = "" } = useParams<{ nodeId: string }>();
   const [detail, setDetail] = useState<NodeDetailResponse | null>(null);
@@ -40,6 +61,7 @@ export function LessonWorkspacePage({
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [preFlightSaving, setPreFlightSaving] = useState(false);
   const [triageOpen, setTriageOpen] = useState(false);
+  const [resourceTier, setResourceTier] = useState<"all" | ResourceTier>("all");
   const [requestedTab, setRequestedTab] = useState<{
     tab: AssessmentTab;
     nonce: number;
@@ -460,41 +482,120 @@ export function LessonWorkspacePage({
         {/* Right 5 cols: Resources, JIT C++, Safety Rules, Feynman Rubric */}
         <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-5">
           <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
-            <h2 className="text-base font-semibold text-white">
-              Curated Learning Resources
-            </h2>
-            <div className="space-y-2">
-              {node.resources.videos.map((v) => (
-                <a
-                  key={v.url}
-                  href={v.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-200 hover:border-cyan-400/50"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <Video className="h-3.5 w-3.5 text-rose-400" />
-                    {v.title}
-                  </span>
-                  <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
-                </a>
-              ))}
-              {node.resources.readings.map((r) => (
-                <a
-                  key={r.url}
-                  href={r.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-200 hover:border-cyan-400/50"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <BookOpen className="h-3.5 w-3.5 text-cyan-400" />
-                    {r.title}
-                  </span>
-                  <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
-                </a>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-white">
+                Curated Learning Resources
+              </h2>
+              <div
+                className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5 text-[11px]"
+                role="group"
+                aria-label="Filter learning resources by tier"
+              >
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "essentials", label: "Essentials" },
+                    { id: "extras", label: "Extras" },
+                    { id: "expert", label: "Expert" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setResourceTier(item.id)}
+                    className={`rounded-md px-2 py-1 font-medium transition ${
+                      resourceTier === item.id
+                        ? "bg-cyan-500/25 text-cyan-200"
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
             </div>
+            <div className="space-y-2">
+              {node.resources.videos
+                .filter(
+                  (v) =>
+                    resourceTier === "all" ||
+                    (v.tier ?? "essentials") === resourceTier
+                )
+                .map((v) => {
+                  const badge =
+                    RESOURCE_TIER_BADGE[v.tier ?? "essentials"];
+                  return (
+                    <a
+                      key={v.url}
+                      href={v.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-200 hover:border-cyan-400/50"
+                    >
+                      <span className="inline-flex min-w-0 items-center gap-2">
+                        <Video className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                        <span className="truncate">{v.title}</span>
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${badge.badgeClass}`}
+                        >
+                          {badge.label}
+                        </span>
+                        <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
+                      </span>
+                    </a>
+                  );
+                })}
+              {node.resources.readings
+                .filter(
+                  (r) =>
+                    resourceTier === "all" ||
+                    (r.tier ?? "essentials") === resourceTier
+                )
+                .map((r) => {
+                  const badge =
+                    RESOURCE_TIER_BADGE[r.tier ?? "essentials"];
+                  return (
+                    <a
+                      key={r.url}
+                      href={r.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-200 hover:border-cyan-400/50"
+                    >
+                      <span className="inline-flex min-w-0 items-center gap-2">
+                        <BookOpen className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                        <span className="truncate">{r.title}</span>
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${badge.badgeClass}`}
+                        >
+                          {badge.label}
+                        </span>
+                        <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
+                      </span>
+                    </a>
+                  );
+                })}
+            </div>
+
+            {node.quickReferenceTips && node.quickReferenceTips.length > 0 && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs">
+                <div className="mb-1.5 flex items-center gap-1.5 font-semibold uppercase tracking-wider text-emerald-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Quick Formula &amp; Syntax Reference</span>
+                </div>
+                <ul className="list-disc space-y-1 pl-4 text-slate-200">
+                  {node.quickReferenceTips.map((tip) => (
+                    <li key={tip} className="leading-relaxed">
+                      {tip}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {node.justInTimeCppTopics.length > 0 && (
               <div>
@@ -520,6 +621,7 @@ export function LessonWorkspacePage({
             node={node}
             progress={progress}
             liveRetrievability={detail.liveRetrievability}
+            defaultTier={defaultDifficultyTier}
             onUpdated={reloadNodeAndProfile}
             onTabChange={(activeTab) => setContextPatch({ activeTab })}
             requestedTab={requestedTab}
