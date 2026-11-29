@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { Db } from "mongodb";
 import { z } from "zod";
 import {
+  DifficultyTierSchema,
   generateConceptDrill,
   generateMutatedConceptDrill,
   getCppChallenge,
@@ -13,6 +14,7 @@ import {
   gradeSchematicAudit,
   isRetakeLocked,
   recordRemedialDrillCompletion,
+  type DifficultyTier,
   type DrillQuestion,
   type EngineeringLog,
 } from "@mechatronics/domain";
@@ -26,6 +28,7 @@ import { verifyVirtualLabSubmission } from "../services/wokwiVerifier.js";
 
 const ConceptSubmitSchema = z.object({
   mode: z.enum(["standard", "hardcore"]).default("standard"),
+  tier: DifficultyTierSchema.default("pro"),
   seed: z.string().min(1),
   sessionId: z.string().nullable().optional(),
   hintsUsed: z.number().int().min(0).default(0),
@@ -66,6 +69,7 @@ const RemedialSubmitSchema = z.object({
 
 const MutateDrillSchema = z.object({
   mode: z.enum(["standard", "hardcore"]).default("standard"),
+  tier: DifficultyTierSchema.default("pro"),
   previousPrompts: z.array(z.string()).max(10).default([]),
 });
 
@@ -73,6 +77,7 @@ interface ExamSessionDoc {
   _id: string;
   nodeId: string;
   mode: "standard" | "hardcore";
+  tier?: DifficultyTier;
   seed: string;
   customQuestions?: DrillQuestion[];
   scenarioPrompt?: string;
@@ -92,13 +97,15 @@ export async function registerTestRoutes(
 
   app.get<{
     Params: { nodeId: string };
-    Querystring: { mode?: "standard" | "hardcore"; seed?: string };
+    Querystring: { mode?: "standard" | "hardcore"; seed?: string; tier?: DifficultyTier };
   }>(
     "/api/tests/:nodeId/session",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const { nodeId } = request.params;
       const mode = request.query.mode === "hardcore" ? "hardcore" : "standard";
+      const parsedTier = DifficultyTierSchema.safeParse(request.query.tier);
+      const tier: DifficultyTier = parsedTier.success ? parsedTier.data : "pro";
       const now = new Date();
 
       const [node, progress] = await Promise.all([
@@ -117,7 +124,9 @@ export async function registerTestRoutes(
           ? customSeed
           : mode === "hardcore"
             ? randomUUID().slice(0, 8)
-            : "standard-v1";
+            : parsedTier.success
+              ? `standard-${tier}-v1`
+              : "standard-v1";
       const expiresAt =
         mode === "hardcore"
           ? new Date(now.getTime() + 10 * 60 * 1000).toISOString()
@@ -155,7 +164,7 @@ export async function registerTestRoutes(
         savedMutatedSession?.customQuestions &&
         savedMutatedSession.customQuestions.length > 0
           ? savedMutatedSession.customQuestions
-          : generateConceptDrill(node, seed, mode);
+          : generateConceptDrill(node, seed, mode, tier);
 
       const drillQuestions = rawQuestions.map(
         ({ expectedOptionId: _o, expectedNumber: _n, ...pub }) => pub
@@ -177,6 +186,8 @@ export async function registerTestRoutes(
       return reply.send({
         nodeId,
         mode,
+        tier,
+        highestTierCleared: progress.highestTierCleared ?? null,
         seed,
         sessionId,
         expiresAt,
@@ -234,10 +245,11 @@ export async function registerTestRoutes(
             node,
             seed,
             mode: body.mode,
+            tier: body.tier,
             previousPrompts: body.previousPrompts,
           })
         : {
-            ...generateMutatedConceptDrill(node, seed, body.mode),
+            ...generateMutatedConceptDrill(node, seed, body.mode, body.tier),
             provider: "deterministic" as const,
           };
 
@@ -246,6 +258,7 @@ export async function registerTestRoutes(
         _id: sessionDocId,
         nodeId,
         mode: body.mode,
+        tier: body.tier,
         seed,
         customQuestions: mutated.questions,
         scenarioPrompt: mutated.scenarioPrompt,
@@ -261,6 +274,7 @@ export async function registerTestRoutes(
       return reply.send({
         nodeId,
         mode: body.mode,
+        tier: body.tier,
         seed,
         sessionId: body.mode === "hardcore" ? sessionDocId : null,
         expiresAt: body.mode === "hardcore" ? expiresAt : null,
@@ -319,13 +333,20 @@ export async function registerTestRoutes(
       const questions =
         savedMutated?.customQuestions && savedMutated.customQuestions.length > 0
           ? savedMutated.customQuestions
-          : generateConceptDrill(node, body.seed, body.mode);
-      const graded = gradeConceptDrill(node, questions, body.answers, body.mode);
+          : generateConceptDrill(node, body.seed, body.mode, body.tier);
+      const graded = gradeConceptDrill(
+        node,
+        questions,
+        body.answers,
+        body.mode,
+        body.tier
+      );
 
       const outcome = await recordTestOutcome(db, {
         node,
         testType: body.mode === "hardcore" ? "hardcore_exam" : "concept_drill",
         mode: body.mode,
+        tier: body.tier,
         seed: body.seed,
         score: graded.score,
         passed: graded.passed,

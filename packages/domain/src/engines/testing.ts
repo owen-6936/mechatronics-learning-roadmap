@@ -6,10 +6,11 @@ import type {
   FeynmanRubric,
   SchematicAuditSpec,
 } from "../schemas/curriculum.js";
-import type { MasteryRank, NodeStatus } from "../schemas/common.js";
+import type { DifficultyTier, MasteryRank, NodeStatus } from "../schemas/common.js";
 import type { Gamification } from "../schemas/profile.js";
 import type { FeynmanGradeResponse, UserProgress } from "../schemas/progress.js";
 import {
+  AMATEUR_NODE_MCQS,
   CPP_CHALLENGES,
   NODE_SPECIFIC_MCQS,
   SCHEMATIC_SPECS,
@@ -306,7 +307,8 @@ function buildParameterizedNumericQuestion(
 export function generateConceptDrill(
   node: CurriculumNode,
   seed: string,
-  mode: "standard" | "hardcore" = "standard"
+  mode: "standard" | "hardcore" = "standard",
+  tier: DifficultyTier = "pro"
 ): DrillQuestion[] {
   const rng = createSeededRng(`${node._id}:${seed}`);
   const questions: DrillQuestion[] = [];
@@ -316,23 +318,38 @@ export function generateConceptDrill(
     questions.push(paramQ);
   }
 
-  const customOrBank =
+  const proOrCustomBank =
     node.drillBank && node.drillBank.length > 0
       ? node.drillBank
       : NODE_SPECIFIC_MCQS[node._id] ?? [];
 
-  if (customOrBank.length > 0) {
-    questions.push(...customOrBank);
+  const selectedBank =
+    tier === "amateur" && AMATEUR_NODE_MCQS[node._id]?.length
+      ? AMATEUR_NODE_MCQS[node._id]
+      : proOrCustomBank;
+
+  if (selectedBank.length > 0) {
+    if (tier === "amateur" && mode !== "hardcore") {
+      // Strip safety trap triggers in standard Amateur tier so beginners learn safely without punitive Magic Smoke locks
+      questions.push(
+        ...selectedBank.map((q) => {
+          const { optionSafetyRules: _ignored, ...rest } = q;
+          return rest;
+        })
+      );
+    } else {
+      questions.push(...selectedBank);
+    }
   }
 
-  // Hardcore mode appends an extra edge-case failure/invariant verification prompt
-  if (mode === "hardcore" || questions.length < 2) {
+  // Hardcore mode or Expert tier appends an extra edge-case failure/invariant verification prompt
+  if (mode === "hardcore" || tier === "expert" || questions.length < 2) {
     const primaryTest = node.tests[0];
     const safetyRule = node.safetyCriticalRules[0];
     questions.push({
       id: `q_${node._id}_hardcore_edge`,
       kind: "mcq",
-      prompt: `Hardcore Invariant Check — "${node.title}": Under fault or boundary stress, which verification holds true?`,
+      prompt: `${tier === "expert" ? "Expert" : "Hardcore"} Invariant Check — "${node.title}": Under fault or boundary stress, which verification holds true?`,
       options: [
         { id: "a", label: primaryTest?.rubric ?? node.feynmanRubric.referenceSummary },
         {
@@ -663,6 +680,180 @@ const PHASE_MUTATION_BANK: Record<
   ],
 };
 
+const AMATEUR_PHASE_MUTATION_BANK: Record<
+  number,
+  Array<{
+    slug: string;
+    prompt: string;
+    correct: string;
+    wrong1: string;
+    wrong2: string;
+    mistakeTag: string;
+    explanation: string;
+  }>
+> = {
+  0: [
+    {
+      slug: "ama_p0_chisel",
+      prompt: "When soldering thick power wires into a connector cup, which iron tip transfers heat most effectively?",
+      correct: "A wider chisel/bevel tip coated cleanly with a tiny dab of solder for contact",
+      wrong1: "The finest needle point pressed cold without any flux",
+      wrong2: "Plastic hot-glue gun tip",
+      mistakeTag: "thermal_mass_insufficient",
+      explanation: "Greater tip contact area transfers heat swiftly before wire insulation melts.",
+    },
+    {
+      slug: "ama_p0_continuity",
+      prompt: "What does a continuous beep on a multimeter in continuity mode mean between 5V and GND while unpowered?",
+      correct: "Low-resistance short circuit — inspect and fix before applying power",
+      wrong1: "The battery inside the multimeter is fully charged",
+      wrong2: "USB data drivers are already installed",
+      mistakeTag: "power_without_continuity_check",
+      explanation: "A continuity beep across supply rails warns you of a short before turning power on.",
+    },
+  ],
+  1: [
+    {
+      slug: "ama_p1_current_dir",
+      prompt: "If a 10V bench supply feeds a 100 Ohm resistor, how much current flows through it (I = V / R)?",
+      correct: "0.1 A (100 mA)",
+      wrong1: "1000 A",
+      wrong2: "10 A",
+      mistakeTag: "ohms_law_misapplied",
+      explanation: "I = 10V / 100 Ohm = 0.1A = 100mA.",
+    },
+    {
+      slug: "ama_p1_gate_pull",
+      prompt: "Why put a 10k–100k resistor between a MOSFET Gate and Ground?",
+      correct: "To hold the MOSFET cleanly OFF while the microcontroller is booting or pins float",
+      wrong1: "To short the battery straight to ground continuously",
+      wrong2: "To multiply 3.3V up to 24V",
+      mistakeTag: "floating_gate_turnon",
+      explanation: "A gate pull-down guarantees loads don't stutter ON before firmware configures GPIO pins.",
+    },
+  ],
+  2: [
+    {
+      slug: "ama_p2_debounce",
+      prompt: "Why avoid calling slow `delay()` pauses or `Serial.println()` inside a fast hardware Interrupt Service Routine (ISR)?",
+      correct: "ISRs must finish in microseconds so timers, Wi-Fi, and other interrupts aren't stalled",
+      wrong1: "Serial printing works only on AC power",
+      wrong2: "C++ forbids using integers inside interrupts",
+      mistakeTag: "isr_blocking_delay",
+      explanation: "Set a short `volatile` flag or push to a FromISR queue, then handle heavy logic in a task.",
+    },
+    {
+      slug: "ama_p2_spi_cs",
+      prompt: "How does an ESP32-S3 select which sensor listens when two SPI devices share MOSI, MISO, and SCLK?",
+      correct: "By pulling that specific sensor's CS (Chip Select) pin LOW while leaving others HIGH",
+      wrong1: "By sending an I2C 7-bit address over MISO",
+      wrong2: "By unplugging the unused sensor's ground wire",
+      mistakeTag: "i2c_vs_spi_addressing",
+      explanation: "Each SPI device listens only when its individual CS line is asserted active-low.",
+    },
+  ],
+  3: [
+    {
+      slug: "ama_p3_gear_torque",
+      prompt: "When a gearbox steps motor speed down by 5:1 (output spins 5x slower), what happens to ideal output torque?",
+      correct: "Output torque increases roughly 5x",
+      wrong1: "Output torque drops 5x",
+      wrong2: "Output voltage doubles to 24V",
+      mistakeTag: "torque_unit_error",
+      explanation: "Gears trade speed for mechanical torque (Power = Torque * Angular Speed).",
+    },
+    {
+      slug: "ama_p3_print_orient",
+      prompt: "Which layer direction in a standard FDM 3D print is weakest when pulled apart by screws or loads?",
+      correct: "Tension pulling perpendicular across layer lines (Z-axis)",
+      wrong1: "Compression pushing flat along solid X/Y infill paths",
+      wrong2: "Brass inserts melted flush into X/Y bosses",
+      mistakeTag: "zero_clearance_fit",
+      explanation: "Printed parts delaminate easiest along interlayer Z bonds.",
+    },
+  ],
+  4: [
+    {
+      slug: "ama_p4_gyro_integrate",
+      prompt: "What physical quantity does a gyroscope directly output?",
+      correct: "Rate of rotation (degrees/sec or rad/s) — angle requires integrating over `dt`",
+      wrong1: "Absolute compass heading from North without calibration",
+      wrong2: "Battery state of charge percentage",
+      mistakeTag: "gyro_bias_uncalibrated",
+      explanation: "Gyros report angular speed; summing rate * dt tracks angle change over short spans.",
+    },
+    {
+      slug: "ama_p4_adc_noise",
+      prompt: "Why take the average of multiple quick ADC samples instead of acting on a single noisy analog read?",
+      correct: "Averaging smooths random high-frequency electrical jitter for cleaner measurements",
+      wrong1: "Averaging changes a 12-bit ADC into a 1-bit switch",
+      wrong2: "Single reads blow the 3.3V regulator fuse",
+      mistakeTag: "noisy_adc_unfiltered",
+      explanation: "Oversampling attenuates uncorrelated white noise around true analog DC level.",
+    },
+  ],
+  5: [
+    {
+      slug: "ama_p5_p_gain",
+      prompt: "In a PID loop, what happens if proportional gain `Kp` is cranked much too high?",
+      correct: "The system overshoots target repeatedly and oscillates violently",
+      wrong1: "The system never moves at all even on huge errors",
+      wrong2: "The derivative term automatically becomes zero",
+      mistakeTag: "excessive_kp_oscillation",
+      explanation: "High `Kp` reacts aggressively to error, causing overshoot and sustained ringing.",
+    },
+    {
+      slug: "ama_p5_d_term",
+      prompt: "What role does the Derivative (`D`) term play in tuning a clean PID controller?",
+      correct: "Damps rapid error changes to brake overshoot like a shock absorber",
+      wrong1: "Steadily accumulates past error even while motors are unplugged",
+      wrong2: "Bypasses the Finite State Machine safety stop",
+      mistakeTag: "pid_d_role_misunderstood",
+      explanation: "Derivative opposes fast rate-of-change of error, smoothing approach toward setpoint.",
+    },
+  ],
+  6: [
+    {
+      slug: "ama_p6_lifepo4",
+      prompt: "Why choose LiFePO4 cells (~3.2V nominal) over standard Li-ion NMC (~3.6V nominal) for a stationary bench power station?",
+      correct: "Much higher cycle life (2000+ cycles) and greater thermal/safety stability",
+      wrong1: "Because LiFePO4 cells output 240V AC natively without inverters",
+      wrong2: "Because LiFePO4 packs never need any fuse or BMS protection",
+      mistakeTag: "cell_chemistry_mismatch",
+      explanation: "LiFePO4 excels at longevity and thermal safety for rugged field power boxes.",
+    },
+    {
+      slug: "ama_p6_erc_drc",
+      prompt: "What is the correct order of checks in KiCad before sending a custom PCB for fabrication?",
+      correct: "Schematic ERC clean -> PCB layout & ground plane -> PCB DRC clean -> inspect Gerbers",
+      wrong1: "Export random Gerbers first, then solder components to see if traces overlap",
+      wrong2: "Skip ERC and DRC because fab houses auto-rewire nets for free",
+      mistakeTag: "drc_skipped_before_gerber",
+      explanation: "Clean ERC confirms logical wiring while clean DRC enforces manufacturable spacing and clearances.",
+    },
+  ],
+  7: [
+    {
+      slug: "ama_p7_journalctl",
+      prompt: "On Linux, how do you inspect crash output or logs from a background `systemd` service named `worker.service`?",
+      correct: "Run `journalctl -u worker.service -n 100` (or `-f` to follow)",
+      wrong1: "Check `/dev/spidev0.0` with a voltmeter",
+      wrong2: "Format the SD card to read boot errors",
+      mistakeTag: "linux_logging_unknown",
+      explanation: "`journalctl` captures stdout/stderr and exit codes from managed systemd units.",
+    },
+    {
+      slug: "ama_p7_worker_cap",
+      prompt: "Why pin CPU/memory caps on distributed Ray jobs running across 4GB/8GB SBCs?",
+      correct: "To stop heavy jobs from exhausting RAM and crashing SSH/networking via Linux OOM killer",
+      wrong1: "To make Python compile without indentation",
+      wrong2: "Because WireGuard rejects packets larger than 1 byte",
+      mistakeTag: "cluster_resource_oom",
+      explanation: "Memory reservations prevent one job from starving the Linux kernel on memory-constrained SBCs.",
+    },
+  ],
+};
+
 const DREAM_CONTEXTS = [
   "100W USB-C PD Power Station build",
   "ESP32-S3 Quadcopter flight rig",
@@ -673,7 +864,8 @@ const DREAM_CONTEXTS = [
 export function generateMutatedConceptDrill(
   node: CurriculumNode,
   seed: string,
-  mode: "standard" | "hardcore" = "standard"
+  mode: "standard" | "hardcore" = "standard",
+  tier: DifficultyTier = "pro"
 ): { scenarioPrompt: string; questions: DrillQuestion[] } {
   const rng = createSeededRng(`${node._id}:mutated:${seed}`);
   const contextLabel =
@@ -691,8 +883,11 @@ export function generateMutatedConceptDrill(
   }
 
   // 2. Phase-specific fresh troubleshooting scenarios (never duplicating base MCQs)
-  const pool = PHASE_MUTATION_BANK[node.phase] ?? PHASE_MUTATION_BANK[0];
-  const pickedPool = shuffleWithRng(pool, rng).slice(0, 2);
+  const bankSource =
+    tier === "amateur"
+      ? AMATEUR_PHASE_MUTATION_BANK[node.phase] ?? AMATEUR_PHASE_MUTATION_BANK[0]
+      : PHASE_MUTATION_BANK[node.phase] ?? PHASE_MUTATION_BANK[0];
+  const pickedPool = shuffleWithRng(bankSource, rng).slice(0, 2);
   pickedPool.forEach((item, idx) => {
     const rawOpts: DrillOption[] = [
       { id: "a", label: item.correct },
@@ -710,8 +905,8 @@ export function generateMutatedConceptDrill(
     });
   });
 
-  // 3. Dynamic module-specific verification question from rubric & concepts (for Hardcore or <2 fallback)
-  if (mode === "hardcore" || questions.length < 2) {
+  // 3. Dynamic module-specific verification question from rubric & concepts (for Expert/Hardcore or <2 fallback)
+  if (mode === "hardcore" || tier === "expert" || questions.length < 2) {
     const c1 = node.feynmanRubric.keyConcepts[0] ?? "core signal/power integrity";
     const c2 = node.feynmanRubric.keyConcepts[1] ?? "thermal/timing verification";
     const primaryTest = node.tests[0];
@@ -756,7 +951,7 @@ export function generateMutatedConceptDrill(
   });
 
   return {
-    scenarioPrompt: `Mutated Bench Scenario (${contextLabel} · Seed ${seed}): Fresh troubleshooting questions generated for "${node.title}".`,
+    scenarioPrompt: `Mutated Bench Scenario (${tier.toUpperCase()} · ${contextLabel} · Seed ${seed}): Fresh troubleshooting questions generated for "${node.title}".`,
     questions: shuffled,
   };
 }
@@ -765,7 +960,8 @@ export function gradeConceptDrill(
   node: CurriculumNode,
   questions: DrillQuestion[],
   answers: DrillAnswer[],
-  mode: "standard" | "hardcore" = "standard"
+  mode: "standard" | "hardcore" = "standard",
+  tier: DifficultyTier = "pro"
 ): DrillGradeResult {
   const answerMap = new Map(answers.map((a) => [a.questionId, a]));
   const mistakeTags: string[] = [];
@@ -811,7 +1007,11 @@ export function gradeConceptDrill(
     }
   }
 
-  const magicSmoke = evaluateMagicSmoke(node, triggeredSafetyRules);
+  // Amateur tier (non-hardcore) never triggers destructive Magic Smoke XP/lock penalties
+  const magicSmoke =
+    tier === "amateur" && mode !== "hardcore"
+      ? { triggered: false, mistakeTags: [] as string[] }
+      : evaluateMagicSmoke(node, triggeredSafetyRules);
   if (magicSmoke.triggered) {
     return {
       score: 0,
@@ -824,7 +1024,14 @@ export function gradeConceptDrill(
 
   const score =
     questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
-  const passThreshold = node.isGatekeeper || mode === "hardcore" ? 85 : 75;
+  const passThreshold =
+    mode === "hardcore" || tier === "expert"
+      ? 85
+      : tier === "amateur"
+        ? 75
+        : node.isGatekeeper
+          ? 85
+          : 75;
 
   return {
     score,

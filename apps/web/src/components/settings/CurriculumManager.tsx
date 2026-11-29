@@ -987,7 +987,11 @@ export function CurriculumManager({
                             ...draftNode.resources,
                             videos: [
                               ...draftNode.resources.videos,
-                              { title: "New Video", url: "https://www.youtube.com/" },
+                              {
+                                title: "New Video",
+                                url: "https://www.youtube.com/",
+                                tier: "essentials",
+                              },
                             ],
                           },
                         })
@@ -1034,9 +1038,29 @@ export function CurriculumManager({
                           });
                         }}
                         placeholder="https://..."
-                        className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-white sm:col-span-5"
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-white sm:col-span-4"
                       />
-                      <div className="flex items-center gap-1.5 sm:col-span-2">
+                      <select
+                        aria-label={`Video ${idx + 1} tier`}
+                        value={vid.tier ?? "essentials"}
+                        onChange={(e) => {
+                          const next = [...draftNode.resources.videos];
+                          next[idx] = {
+                            ...next[idx],
+                            tier: e.target.value as "essentials" | "extras" | "expert",
+                          };
+                          setDraftNode({
+                            ...draftNode,
+                            resources: { ...draftNode.resources, videos: next },
+                          });
+                        }}
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white sm:col-span-2"
+                      >
+                        <option value="essentials">Essentials</option>
+                        <option value="extras">Extras</option>
+                        <option value="expert">Expert</option>
+                      </select>
+                      <div className="flex items-center gap-1.5 sm:col-span-1">
                         <input
                           type="number"
                           min={1}
@@ -1099,6 +1123,7 @@ export function CurriculumManager({
                               {
                                 title: "New Reference",
                                 url: "https://docs.espressif.com/",
+                                tier: "essentials",
                               },
                             ],
                           },
@@ -1146,8 +1171,28 @@ export function CurriculumManager({
                           });
                         }}
                         placeholder="https://..."
-                        className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-white sm:col-span-6"
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-white sm:col-span-4"
                       />
+                      <select
+                        aria-label={`Reading ${idx + 1} tier`}
+                        value={rd.tier ?? "essentials"}
+                        onChange={(e) => {
+                          const next = [...draftNode.resources.readings];
+                          next[idx] = {
+                            ...next[idx],
+                            tier: e.target.value as "essentials" | "extras" | "expert",
+                          };
+                          setDraftNode({
+                            ...draftNode,
+                            resources: { ...draftNode.resources, readings: next },
+                          });
+                        }}
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white sm:col-span-2"
+                      >
+                        <option value="essentials">Essentials</option>
+                        <option value="extras">Extras</option>
+                        <option value="expert">Expert</option>
+                      </select>
                       <div className="flex justify-end sm:col-span-1">
                         <button
                           type="button"
