@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  DifficultyTierSchema,
   DomainKeySchema,
   HardwareAccessModeSchema,
   NodeStatusSchema,
@@ -48,6 +49,7 @@ export const UserProgressSchema = z.object({
   feynmanPassed: z.boolean(),
   preFlightCompleted: z.boolean(),
   retakeLock: RetakeLockSchema.nullable(),
+  highestTierCleared: DifficultyTierSchema.optional(),
   fsrsCard: FsrsCardStateSchema,
   notes: z.string(),
   updatedAt: z.string().datetime(),
@@ -60,6 +62,7 @@ export const TestAttemptSchema = z.object({
   nodeId: z.string().min(1),
   testType: TestTypeSchema,
   mode: z.enum(["standard", "hardcore"]),
+  tier: DifficultyTierSchema.optional(),
   seed: z.string().optional(),
   score: z.number().min(0).max(100),
   passed: z.boolean(),

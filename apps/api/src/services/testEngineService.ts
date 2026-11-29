@@ -8,6 +8,7 @@ import {
   isRetakeLocked,
   updateStreakAndGamification,
   type CurriculumNode,
+  type DifficultyTier,
   type MasterySnapshot,
   type TestAttempt,
   type TestType,
@@ -16,10 +17,23 @@ import {
 import { getCollections } from "../db/mongo.js";
 import { recomputeAndPersistSnapshot } from "./masteryService.js";
 
+const TIER_RANK: Record<DifficultyTier, number> = {
+  amateur: 1,
+  pro: 2,
+  expert: 3,
+};
+
+const TIER_XP_MULTIPLIER: Record<DifficultyTier, number> = {
+  amateur: 1.0,
+  pro: 1.25,
+  expert: 1.5,
+};
+
 export interface RecordTestOutcomeInput {
   node: CurriculumNode;
   testType: TestType;
   mode: "standard" | "hardcore";
+  tier?: DifficultyTier;
   seed?: string;
   score: number;
   passed: boolean;
@@ -68,6 +82,7 @@ export async function recordTestOutcome(
     nodeId: input.node._id,
     testType: input.testType,
     mode: input.mode,
+    ...(input.tier ? { tier: input.tier } : {}),
     ...(input.seed ? { seed: input.seed } : {}),
     score: input.score,
     passed: input.passed,
@@ -89,23 +104,47 @@ export async function recordTestOutcome(
   let xpDelta = 0;
 
   if (input.updateField === "exam") {
+    const effectiveTier: DifficultyTier = input.tier ?? "pro";
     if (input.passed) {
+      const prevTier = current.highestTierCleared;
+      const newMult = TIER_XP_MULTIPLIER[effectiveTier];
+
       next.examDebugScore = Math.max(next.examDebugScore, input.score);
       next.retakeLock = null;
+      if (!prevTier || TIER_RANK[effectiveTier] > TIER_RANK[prevTier]) {
+        next.highestTierCleared = effectiveTier;
+      }
+
       if (current.examDebugScore === 0) {
-        const gain = Math.round(input.node.xpReward * 0.4);
+        const gain = Math.round(input.node.xpReward * 0.4 * newMult);
         xpDelta += gain;
         next.earnedXp += gain;
+      } else {
+        const baselineMult = prevTier ? TIER_XP_MULTIPLIER[prevTier] : 1.0;
+        if (newMult > baselineMult) {
+          const upgradeBonus = Math.round(
+            input.node.xpReward * 0.4 * (newMult - baselineMult)
+          );
+          xpDelta += upgradeBonus;
+          next.earnedXp += upgradeBonus;
+        }
       }
+
       if (next.fsrsCard.reps === 0) {
         next.fsrsCard = applyFsrsReview(next.fsrsCard, 3, now).nextCard;
       }
     } else {
       // High-Stakes Penalty: rollback & Zero-Spam Retake Lock on gatekeepers/hardcore/magic smoke
+      // Standard Amateur tier skips destructive XP rollback & lock so beginners learn safely.
+      const skipAmateurPenalty =
+        effectiveTier === "amateur" &&
+        input.mode !== "hardcore" &&
+        !input.magicSmokeTriggered;
       if (
-        input.node.isGatekeeper ||
-        input.mode === "hardcore" ||
-        input.magicSmokeTriggered
+        !skipAmateurPenalty &&
+        (input.node.isGatekeeper ||
+          input.mode === "hardcore" ||
+          input.magicSmokeTriggered)
       ) {
         const rollback = computeFailureRollback(next);
         next.examDebugScore = input.magicSmokeTriggered
