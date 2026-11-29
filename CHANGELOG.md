@@ -33,6 +33,9 @@ All notable changes to the **ESP32-S3 Mechatronics Mastery** platform are docume
   - Expanded Playwright E2E `mobile-chromium` (`360×800`) and `desktop-chromium` suites to enforce zero horizontal overflow across all 7 routes plus live MongoDB persistence tests.
 
 ### Fixed
+- **Revision Hub Mixed-Signal Sprint Crash & Answer Persistence (`apps/api`, `apps/web`)**:
+  - Added defensive `mistakeTags` guarantees in `GET /api/reviews/mixed-signal` and optional null-safe guarding in `RevisionHubPage.tsx` (fixing `TypeError: Cannot read properties of undefined (reading 'length')` when opening **10-Min Mixed-Signal Sprint**).
+  - Added `POST /api/reviews/drill-attempt` and wired `Check Answer` in **5-Min Weakness Warmup** and **10-Min Mixed-Signal Sprint** to persist `test_attempts`, log FSRS transitions (`review_logs`), award XP idempotently, restore `savedAnswer` across reloads, and queue offline IndexedDB `review_submission` events cleanly when disconnected.
 - **Cross-Origin Mutation & Persistence Bug (`CORS` + Cache + Inventory)**:
   - Explicitly enabled `PUT`, `PATCH`, `DELETE`, `OPTIONS` in `@fastify/cors` (fixing Fastify CORS's default `GET,HEAD,POST` restriction that blocked cross-origin `PUT /api/profile/inventory`, `PATCH /api/profile`, `PATCH /api/progress/:nodeId/notes`, and `DELETE /api/logs/:logId` on Vercel ↔ Render deployments).
   - Emitted `Cache-Control: no-store` on `/api/*` JSON responses, passed `cache: "no-store"` in browser `fetch`, added Workbox `navigateFallbackDenylist: [/^\/api\//]`, synced IndexedDB profile cache immediately on mutations, added visible `Unsaved changes` + `role="alert"` error banners on `InventoryPage`, and persisted lesson "No Hardware Today" toggles directly to MongoDB.

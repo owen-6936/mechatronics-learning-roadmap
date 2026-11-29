@@ -20,6 +20,50 @@ const SubmitReviewSchema = z.object({
   clientEventId: z.string().uuid().optional(),
 });
 
+const SubmitDrillAttemptSchema = z.object({
+  nodeId: z.string().min(1),
+  source: z.enum(["warmup", "mixed_signal"]),
+  seed: z.string().min(1).max(64),
+  questionId: z.string().min(1),
+  correct: z.boolean(),
+  selectedOptionId: z.string().optional(),
+  numericValue: z.number().optional(),
+  mistakeTag: z.string().optional(),
+});
+
+function parseSavedDrillAttempt(
+  attempt:
+    | {
+        passed: boolean;
+        submittedCodeOrAnswer: string;
+        createdAt: string;
+      }
+    | undefined
+) {
+  if (!attempt) return null;
+  try {
+    const parsed = JSON.parse(attempt.submittedCodeOrAnswer) as {
+      selectedOptionId?: string;
+      numericValue?: number;
+    };
+    return {
+      ...(parsed.selectedOptionId
+        ? { selectedOptionId: parsed.selectedOptionId }
+        : {}),
+      ...(typeof parsed.numericValue === "number"
+        ? { numericValue: parsed.numericValue }
+        : {}),
+      passed: attempt.passed,
+      answeredAt: attempt.createdAt,
+    };
+  } catch {
+    return {
+      passed: attempt.passed,
+      answeredAt: attempt.createdAt,
+    };
+  }
+}
+
 export async function registerReviewRoutes(
   app: FastifyInstance,
   db: Db
@@ -164,7 +208,9 @@ export async function registerReviewRoutes(
     { preHandler: [requireAuth] },
     async (_request, reply) => {
       const now = new Date();
-      const [recentFails, nodes, progressList] = await Promise.all([
+      const seed = `warmup-${now.toISOString().slice(0, 10)}`;
+      const [profile, recentFails, nodes, progressList] = await Promise.all([
+        cols.profile.findOne({ _id: "solo_profile" }),
         cols.testAttempts
           .find({ passed: false })
           .sort({ createdAt: -1 })
@@ -174,6 +220,7 @@ export async function registerReviewRoutes(
         cols.userProgress.find({}).toArray(),
       ]);
 
+      const tier = profile?.settings?.defaultDifficultyTier ?? "amateur";
       const nodeMap = new Map(nodes.map((n) => [n._id, n]));
       const chosenNodeIds: string[] = [];
 
@@ -199,25 +246,47 @@ export async function registerReviewRoutes(
         }
       }
 
-      const items = chosenNodeIds
+      const draftItems = chosenNodeIds
         .map((id) => {
           const node = nodeMap.get(id);
           if (!node) return null;
           const relatedAttempt = recentFails.find((f) => f.nodeId === id);
-          const questions = generateConceptDrill(
-            node,
-            `warmup-${now.toISOString().slice(0, 10)}`,
-            "standard"
-          );
+          const questions = generateConceptDrill(node, seed, "standard", tier);
           return {
             nodeId: node._id,
             phase: node.phase,
             title: node.title,
             mistakeTags: relatedAttempt?.mistakeTags ?? [],
+            seed,
             question: questions[0] ?? null,
           };
         })
         .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      const savedSeeds = draftItems
+        .filter((item) => item.question)
+        .map((item) => `warmup:${seed}:${item.question!.id}`);
+      const savedAttempts =
+        savedSeeds.length > 0
+          ? await cols.testAttempts
+              .find({
+                nodeId: { $in: draftItems.map((i) => i.nodeId) },
+                seed: { $in: savedSeeds },
+              })
+              .toArray()
+          : [];
+      const savedMap = new Map(
+        savedAttempts.map((a) => [`${a.nodeId}:${a.seed}`, a])
+      );
+
+      const items = draftItems.map((item) => ({
+        ...item,
+        savedAnswer: item.question
+          ? parseSavedDrillAttempt(
+              savedMap.get(`${item.nodeId}:warmup:${seed}:${item.question.id}`)
+            )
+          : null,
+      }));
 
       return reply.send({ items });
     }
@@ -228,11 +297,19 @@ export async function registerReviewRoutes(
     { preHandler: [requireAuth] },
     async (_request, reply) => {
       const now = new Date();
-      const [nodes, progressList] = await Promise.all([
+      const seed = `mixed-${now.toISOString().slice(0, 10)}`;
+      const [profile, recentFails, nodes, progressList] = await Promise.all([
+        cols.profile.findOne({ _id: "solo_profile" }),
+        cols.testAttempts
+          .find({ passed: false })
+          .sort({ createdAt: -1 })
+          .limit(20)
+          .toArray(),
         cols.curriculumNodes.find({}).sort({ phase: 1, order: 1 }).toArray(),
         cols.userProgress.find({}).toArray(),
       ]);
 
+      const tier = profile?.settings?.defaultDifficultyTier ?? "amateur";
       const progressMap = new Map(progressList.map((p) => [p._id, p]));
       const seenPhases = new Set<number>();
       const sprintItems = [];
@@ -242,25 +319,163 @@ export async function registerReviewRoutes(
         if (status === "locked") continue;
         if (seenPhases.has(node.phase)) continue;
         seenPhases.add(node.phase);
-        const questions = generateConceptDrill(
-          node,
-          `mixed-${now.toISOString().slice(0, 10)}`,
-          "standard"
-        );
+        const questions = generateConceptDrill(node, seed, "standard", tier);
         if (questions[0]) {
+          const relatedAttempt = recentFails.find((f) => f.nodeId === node._id);
           sprintItems.push({
             nodeId: node._id,
             phase: node.phase,
             title: node.title,
+            mistakeTags: relatedAttempt?.mistakeTags ?? [],
+            seed,
             question: questions[0],
           });
         }
         if (sprintItems.length >= 4) break;
       }
 
+      const savedSeeds = sprintItems.map(
+        (item) => `mixed_signal:${seed}:${item.question.id}`
+      );
+      const savedAttempts =
+        savedSeeds.length > 0
+          ? await cols.testAttempts
+              .find({
+                nodeId: { $in: sprintItems.map((i) => i.nodeId) },
+                seed: { $in: savedSeeds },
+              })
+              .toArray()
+          : [];
+      const savedMap = new Map(
+        savedAttempts.map((a) => [`${a.nodeId}:${a.seed}`, a])
+      );
+
       return reply.send({
         durationMinutes: 10,
-        items: sprintItems,
+        items: sprintItems.map((item) => ({
+          ...item,
+          savedAnswer: parseSavedDrillAttempt(
+            savedMap.get(
+              `${item.nodeId}:mixed_signal:${seed}:${item.question.id}`
+            )
+          ),
+        })),
+      });
+    }
+  );
+
+  app.post(
+    "/api/reviews/drill-attempt",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const body = SubmitDrillAttemptSchema.parse(request.body);
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const attemptSeed = `${body.source}:${body.seed}:${body.questionId}`;
+
+      const [profile, node, progress, existingAttempt] = await Promise.all([
+        cols.profile.findOne({ _id: "solo_profile" }),
+        cols.curriculumNodes.findOne({ _id: body.nodeId }),
+        cols.userProgress.findOne({ _id: body.nodeId }),
+        cols.testAttempts.findOne({
+          nodeId: body.nodeId,
+          seed: attemptSeed,
+        }),
+      ]);
+      if (!profile || !node || !progress) {
+        return reply.code(404).send({ error: "Node or profile not found" });
+      }
+
+      if (existingAttempt) {
+        const { snapshot } = await recomputeAndPersistSnapshot(db, now);
+        return reply.send({
+          saved: true,
+          deduplicated: true,
+          xpAwarded: 0,
+          fsrsCard: progress.fsrsCard,
+          snapshot,
+          gamification: profile.gamification,
+        });
+      }
+
+      const rating: 1 | 3 = body.correct ? 3 : 1;
+      const transition = applyFsrsReview(progress.fsrsCard, rating, now);
+      const xpAwarded = body.correct ? 15 : 5;
+      const tier = profile.settings?.defaultDifficultyTier ?? "amateur";
+
+      await cols.userProgress.updateOne(
+        { _id: body.nodeId },
+        {
+          $set: {
+            fsrsCard: transition.nextCard,
+            updatedAt: nowIso,
+          },
+          $inc: { earnedXp: xpAwarded },
+        }
+      );
+
+      await cols.testAttempts.insertOne({
+        nodeId: body.nodeId,
+        testType: "concept_drill",
+        mode: "standard",
+        tier,
+        seed: attemptSeed,
+        score: body.correct ? 100 : 0,
+        passed: body.correct,
+        magicSmokeTriggered: false,
+        hintsUsed: 0,
+        mistakeTags: body.correct || !body.mistakeTag ? [] : [body.mistakeTag],
+        submittedCodeOrAnswer: JSON.stringify({
+          source: body.source,
+          questionId: body.questionId,
+          ...(body.selectedOptionId
+            ? { selectedOptionId: body.selectedOptionId }
+            : {}),
+          ...(body.numericValue !== undefined
+            ? { numericValue: body.numericValue }
+            : {}),
+        }),
+        createdAt: nowIso,
+      });
+
+      const updatedGamification = updateStreakAndGamification(
+        profile.gamification,
+        profile.settings.studyWindow.timezone,
+        xpAwarded,
+        null,
+        now
+      );
+      await cols.profile.updateOne(
+        { _id: "solo_profile" },
+        { $set: { gamification: updatedGamification, updatedAt: nowIso } }
+      );
+
+      const { snapshot } = await recomputeAndPersistSnapshot(db, now);
+      const allNodes = await cols.curriculumNodes.find({}).toArray();
+      const allProgress = await cols.userProgress.find({}).toArray();
+      const scoreMap = new Map(
+        allProgress.map((p) => [p._id, p.masteryScore])
+      );
+      const domainScoresAfter = computeDomainScores(allNodes, scoreMap);
+
+      const reviewLog: ReviewLog = {
+        nodeId: body.nodeId,
+        rating,
+        fsrsStateBefore: transition.stateBefore,
+        fsrsStateAfter: transition.stateAfter,
+        cmiAfter: snapshot.cmiScore,
+        domainScoresAfter,
+        reviewedAt: nowIso,
+      };
+      await cols.reviewLogs.insertOne(reviewLog);
+
+      return reply.send({
+        saved: true,
+        deduplicated: false,
+        xpAwarded,
+        fsrsCard: transition.nextCard,
+        snapshot,
+        gamification: updatedGamification,
       });
     }
   );

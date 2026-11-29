@@ -534,7 +534,14 @@ export interface WarmupItem {
   nodeId: string;
   phase: number;
   title: string;
-  mistakeTags: string[];
+  mistakeTags?: string[];
+  seed?: string;
+  savedAnswer?: {
+    selectedOptionId?: string;
+    numericValue?: number;
+    passed: boolean;
+    answeredAt: string;
+  } | null;
   question: DrillQuestion | null;
 }
 
@@ -553,6 +560,27 @@ export const reviewsApi = {
     request<{ durationMinutes: number; items: WarmupItem[] }>(
       "/api/reviews/mixed-signal"
     ),
+  submitDrillAttempt: (payload: {
+    nodeId: string;
+    source: "warmup" | "mixed_signal";
+    seed: string;
+    questionId: string;
+    correct: boolean;
+    selectedOptionId?: string;
+    numericValue?: number;
+    mistakeTag?: string;
+  }) =>
+    request<{
+      saved: boolean;
+      deduplicated: boolean;
+      xpAwarded: number;
+      fsrsCard: UserProgress["fsrsCard"];
+      snapshot: MasterySnapshot;
+      gamification: Profile["gamification"];
+    }>("/api/reviews/drill-attempt", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export const logsApi = {

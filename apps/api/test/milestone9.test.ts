@@ -503,4 +503,75 @@ inline uint16_t adcRawToMv(uint16_t raw, uint16_t vrefMv) {
     const clearedSolder = await cols.userProgress.findOne({ _id: "node_p0_soldering" });
     expect(clearedSolder?.notes).toBe("");
   });
+
+  it("includes mistakeTags on mixed-signal items, persists POST /api/reviews/drill-attempt, deduplicates repeats, and hydrates savedAnswer", async () => {
+    const cols = getCollections(db);
+    const mixedRes = await app.inject({
+      method: "GET",
+      url: "/api/reviews/mixed-signal",
+      headers: { cookie: authCookie },
+    });
+    expect(mixedRes.statusCode).toBe(200);
+    const mixedBody = mixedRes.json();
+    expect(mixedBody.items.length).toBeGreaterThan(0);
+    const firstItem = mixedBody.items[0];
+    expect(Array.isArray(firstItem.mistakeTags)).toBe(true);
+    expect(typeof firstItem.seed).toBe("string");
+    expect(firstItem.savedAnswer).toBeNull();
+
+    const q = firstItem.question;
+    const xpBefore = (await cols.profile.findOne({ _id: "solo_profile" }))!.gamification.totalXp;
+
+    const saveRes = await app.inject({
+      method: "POST",
+      url: "/api/reviews/drill-attempt",
+      headers: { cookie: authCookie },
+      payload: {
+        nodeId: firstItem.nodeId,
+        source: "mixed_signal",
+        seed: firstItem.seed,
+        questionId: q.id,
+        correct: true,
+        selectedOptionId: q.expectedOptionId,
+        mistakeTag: q.mistakeTag,
+      },
+    });
+    expect(saveRes.statusCode).toBe(200);
+    expect(saveRes.json().saved).toBe(true);
+    expect(saveRes.json().deduplicated).toBe(false);
+    expect(saveRes.json().xpAwarded).toBe(15);
+
+    const xpAfter = (await cols.profile.findOne({ _id: "solo_profile" }))!.gamification.totalXp;
+    expect(xpAfter).toBe(xpBefore + 15);
+    expect(await cols.reviewLogs.countDocuments({ nodeId: firstItem.nodeId })).toBeGreaterThan(0);
+
+    // Repeat submit is deduplicated (0 extra XP)
+    const dupRes = await app.inject({
+      method: "POST",
+      url: "/api/reviews/drill-attempt",
+      headers: { cookie: authCookie },
+      payload: {
+        nodeId: firstItem.nodeId,
+        source: "mixed_signal",
+        seed: firstItem.seed,
+        questionId: q.id,
+        correct: true,
+        selectedOptionId: q.expectedOptionId,
+      },
+    });
+    expect(dupRes.statusCode).toBe(200);
+    expect(dupRes.json().deduplicated).toBe(true);
+    expect(dupRes.json().xpAwarded).toBe(0);
+
+    // Subsequent fetch hydrates savedAnswer cleanly
+    const reloadedMixed = await app.inject({
+      method: "GET",
+      url: "/api/reviews/mixed-signal",
+      headers: { cookie: authCookie },
+    });
+    const reloadedFirst = reloadedMixed.json().items[0];
+    expect(reloadedFirst.savedAnswer).toBeTruthy();
+    expect(reloadedFirst.savedAnswer.passed).toBe(true);
+    expect(reloadedFirst.savedAnswer.selectedOptionId).toBe(q.expectedOptionId);
+  });
 });
